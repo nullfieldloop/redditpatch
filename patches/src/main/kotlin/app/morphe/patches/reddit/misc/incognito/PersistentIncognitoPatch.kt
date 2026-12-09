@@ -64,10 +64,7 @@ val persistentIncognitoPatch = patch(
         toggleMethod.addInstructions(
             0,
             """
-                if-nez p1, :skip_explicit_exit
-                invoke-static {}, $INCOGNITO_HELPER->markExplicitExit()V
-                :skip_explicit_exit
-                nop
+                invoke-static { p1 }, $INCOGNITO_HELPER->setUserIncognitoEnabled(Z)V
             """.trimIndent(),
         )
 

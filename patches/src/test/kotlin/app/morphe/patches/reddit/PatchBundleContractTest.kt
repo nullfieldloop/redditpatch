@@ -13,6 +13,8 @@ import app.morphe.patches.reddit.layout.navigation.restoreRAllPatch
 import app.morphe.patches.reddit.misc.changeAppNamePatch
 import app.morphe.patches.reddit.misc.incognito.persistentIncognitoPatch
 import app.morphe.patches.reddit.misc.incognito.quickIncognitoTogglePatch
+import app.morphe.patches.reddit.misc.settings.crashLogPatch
+import app.morphe.patches.reddit.misc.settings.morpheSettingsPatch
 import app.morphe.patches.reddit.misc.tracking.disableTelemetryPatch
 import app.morphe.patches.reddit.misc.tracking.sanitizeShareLinksPatch
 import kotlin.test.Test
@@ -35,6 +37,8 @@ class PatchBundleContractTest {
         hideNavigationButtonsPatch,
         hideClutterPatch,
         restoreRAllPatch,
+        crashLogPatch,
+        morpheSettingsPatch,
     )
 
     @Test
