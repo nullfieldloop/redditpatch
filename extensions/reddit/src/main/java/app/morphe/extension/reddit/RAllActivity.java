@@ -110,6 +110,7 @@ public final class RAllActivity extends Activity {
         settings.setLoadsImagesAutomatically(true);
         settings.setUseWideViewPort(false);
         settings.setLoadWithOverviewMode(false);
+        settings.setSupportMultipleWindows(false);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -117,7 +118,11 @@ public final class RAllActivity extends Activity {
                 Uri uri = request.getUrl();
                 if (uri == null) return false;
                 String url = uri.toString();
-                if (isRAllFeedUrl(url)) {
+                if (isCommentsUrl(url)) {
+                    openInRedditApp(url);
+                    return true;
+                }
+                if (isRedditHost(uri.getHost())) {
                     return false;
                 }
                 openInRedditApp(url);
@@ -188,11 +193,19 @@ public final class RAllActivity extends Activity {
         return "https://old.reddit.com/r/all/" + sort + "/";
     }
 
-    public static boolean isRAllFeedUrl(String url) {
+    public static boolean isCommentsUrl(String url) {
         if (url == null) return false;
         String lower = url.toLowerCase(Locale.US);
-        return (lower.startsWith("https://old.reddit.com/r/all") || lower.startsWith("https://www.reddit.com/r/all"))
-            && !lower.contains("/comments/");
+        return lower.contains("reddit.com/") && lower.contains("/comments/");
+    }
+
+    public static boolean isRedditHost(String host) {
+        if (host == null) return false;
+        String lower = host.toLowerCase(Locale.US);
+        return lower.equals("reddit.com")
+            || lower.endsWith(".reddit.com")
+            || lower.equals("redd.it")
+            || lower.endsWith(".redd.it");
     }
 
     private Button makeToolbarButton(String label) {
