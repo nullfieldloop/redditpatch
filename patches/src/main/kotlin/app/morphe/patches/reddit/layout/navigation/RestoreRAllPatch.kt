@@ -101,11 +101,14 @@ val restoreRAllPatch = patch(
                 it.returnType == "V"
         } ?: throw PatchException("Could not find tab selection method k(...) in $HOME_PAGER_PRESENTER")
 
-        // p1 is the previous tab (nullable); p2 is the newly selected tab.
+        // p0 is homepager/b (with public final Session d), p1 is previous tab, p2 is newly selected tab.
         onTabSelected.addInstructions(
             0,
             """
-                invoke-static { p2 }, $R_ALL_HELPER->maybeOpenTrueRAll(Ljava/lang/Object;)Z
+                iget-object v0, p0, $HOME_PAGER_PRESENTER->d:Lcom/reddit/session/Session;
+                invoke-interface { v0 }, Lcom/reddit/session/Session;->getToken()Ljava/lang/String;
+                move-result-object v0
+                invoke-static { p2, v0 }, $R_ALL_HELPER->maybeOpenTrueRAll(Ljava/lang/Object;Ljava/lang/String;)Z
                 move-result v0
                 if-eqz v0, :continue_tab_select
                 return-void

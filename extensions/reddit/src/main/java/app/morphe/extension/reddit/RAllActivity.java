@@ -46,13 +46,15 @@ import java.util.concurrent.Executors;
  * Bypasses Reddit 2026.49.0's internal deep-link redirect from /r/all back to Home/For You.
  */
 public final class RAllActivity extends Activity {
+    public static final String EXTRA_BEARER_TOKEN = "redditpatch_bearer_token";
     private static final String[] SORTS = {"hot", "new", "top", "rising"};
-    private static final String USER_AGENT = "android:app.morphe.redditpatch:v0.1.0 (by /u/redditpatch)";
+    private static final String USER_AGENT = "Reddit/Version 2026.49.0/Build 2649050/Android 15";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final List<PostItem> posts = new ArrayList<>();
 
+    private String bearerToken = null;
     private int sortIndex = 0;
     private String afterToken = null;
     private boolean loading = false;
@@ -96,6 +98,10 @@ public final class RAllActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Intent launchIntent = getIntent();
+        if (launchIntent != null) {
+            bearerToken = launchIntent.getStringExtra(EXTRA_BEARER_TOKEN);
+        }
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -216,12 +222,18 @@ public final class RAllActivity extends Activity {
 
         executor.execute(() -> {
             try {
-                String json = fetchJson(buildFeedUrl("https://www.reddit.com", sort, after));
-                if (json == null) {
-                    json = fetchJson(buildFeedUrl("https://old.reddit.com", sort, after));
+                String json = null;
+                if (bearerToken != null && !bearerToken.isEmpty()) {
+                    json = fetchJson(buildOAuthFeedUrl(sort, after), bearerToken);
                 }
                 if (json == null) {
-                    throw new IllegalStateException("Unable to load r/all feed");
+                    json = fetchJson(buildFeedUrl("https://www.reddit.com", sort, after), null);
+                }
+                if (json == null) {
+                    json = fetchJson(buildFeedUrl("https://old.reddit.com", sort, after), null);
+                }
+                if (json == null) {
+                    throw new IllegalStateException("Unable to load r/all feed (token=" + (bearerToken != null && !bearerToken.isEmpty()) + ")");
                 }
                 PageResult result = parseListingJson(json);
                 mainHandler.post(() -> {
@@ -265,6 +277,15 @@ public final class RAllActivity extends Activity {
             CrashLogHelper.logException("RAllActivity", t);
             Toast.makeText(this, "Could not open post", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    public static String buildOAuthFeedUrl(String sort, String after) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("https://oauth.reddit.com/r/all/").append(sort).append("?raw_json=1&limit=25");
+        if (after != null && !after.isEmpty()) {
+            sb.append("&after=").append(after);
+        }
+        return sb.toString();
     }
 
     public static String buildFeedUrl(String baseUrl, String sort, String after) {
@@ -313,7 +334,7 @@ public final class RAllActivity extends Activity {
         return String.valueOf(score);
     }
 
-    private static String fetchJson(String urlStr) {
+    private static String fetchJson(String urlStr, String token) {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(urlStr);
@@ -323,6 +344,9 @@ public final class RAllActivity extends Activity {
             conn.setReadTimeout(10000);
             conn.setRequestProperty("User-Agent", USER_AGENT);
             conn.setRequestProperty("Accept", "application/json");
+            if (token != null && !token.isEmpty()) {
+                conn.setRequestProperty("Authorization", "Bearer " + token);
+            }
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) {
                 return null;

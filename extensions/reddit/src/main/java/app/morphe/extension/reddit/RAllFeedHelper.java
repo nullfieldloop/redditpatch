@@ -63,6 +63,10 @@ public final class RAllFeedHelper {
         return originalTitle;
     }
 
+    public static boolean maybeOpenTrueRAll(Object selectedTabUiModel) {
+        return maybeOpenTrueRAll(selectedTabUiModel, null);
+    }
+
     /**
      * When the user selects the r/all tab in HomePagerScreen, launches our native RIF-style
      * RAllActivity from the live foreground Activity (avoiding Android 17 background launch
@@ -70,7 +74,7 @@ public final class RAllFeedHelper {
      *
      * @return true if the selected tab was r/all and handled.
      */
-    public static boolean maybeOpenTrueRAll(Object selectedTabUiModel) {
+    public static boolean maybeOpenTrueRAll(Object selectedTabUiModel, String bearerToken) {
         if (selectedTabUiModel == null) return false;
         String repr = selectedTabUiModel.toString();
         if (!repr.contains(R_ALL_LABEL) && !repr.contains("PopularTab")) {
@@ -85,12 +89,18 @@ public final class RAllFeedHelper {
             Activity activity = currentActivityRef.get();
             if (activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
                 Intent intent = new Intent(activity, RAllActivity.class);
+                if (bearerToken != null && !bearerToken.isEmpty()) {
+                    intent.putExtra(RAllActivity.EXTRA_BEARER_TOKEN, bearerToken);
+                }
                 activity.startActivity(intent);
                 return true;
             }
             Context ctx = appContext;
             if (ctx != null) {
                 Intent intent = new Intent(ctx, RAllActivity.class);
+                if (bearerToken != null && !bearerToken.isEmpty()) {
+                    intent.putExtra(RAllActivity.EXTRA_BEARER_TOKEN, bearerToken);
+                }
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 ctx.startActivity(intent);
                 return true;
