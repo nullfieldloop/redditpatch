@@ -56,8 +56,8 @@ internal fun resolveDisableTelemetryTargets(classes: Collection<ClassDef>): Disa
 @Suppress("unused")
 val disableTelemetryPatch = patch(
     name = "Disable ad telemetry",
-    description = "Disables ad analytics dispatchers, ad tracking pixels, and incognito telemetry noise.",
-    default = true,
+    description = "Disables ad analytics dispatchers, ad tracking pixels, and incognito telemetry noise (opt-in when stacking with MorpheApp/morphe-patches).",
+    default = false,
 ) {
     compatibleWith(AppCompatibility.Reddit)
 
