@@ -8,16 +8,19 @@ package app.morphe.patches.reddit.layout.navigation
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.reddit.AppCompatibility
 import app.morphe.patches.reddit.misc.extension.redditExtensionPatch
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import org.w3c.dom.Element
 
 internal const val POPULAR_HOME_TAB_VARIANT = "Lcom/reddit/feeds/features/delegates/PopularHomeTabVariant;"
 internal const val HOME_PAGER_TAB_UI_MODEL = "Lcom/reddit/feedslegacy/switcher/homepager/model/HomePagerScreenTabUiModel;"
 internal const val R_ALL_HELPER = "Lapp/morphe/extension/reddit/RAllFeedHelper;"
+internal const val R_ALL_ACTIVITY_NAME = "app.morphe.extension.reddit.RAllActivity"
 
 internal data class RestoreRAllTargets(
     val isTabShown: Method,
@@ -105,5 +108,28 @@ val restoreRAllPatch = patch(
                 invoke-static { p2 }, $R_ALL_HELPER->maybeOpenTrueRAll(Ljava/lang/Object;)V
             """.trimIndent(),
         )
+
+        document("AndroidManifest.xml").use { manifest ->
+            val application = manifest.getElementsByTagName("application").item(0) as? Element
+                ?: throw PatchException("AndroidManifest.xml has no <application> element.")
+
+            val activities = manifest.getElementsByTagName("activity")
+            var alreadyRegistered = false
+            for (i in 0 until activities.length) {
+                val el = activities.item(i) as? Element ?: continue
+                if (el.getAttribute("android:name") == R_ALL_ACTIVITY_NAME) {
+                    alreadyRegistered = true
+                    break
+                }
+            }
+            if (!alreadyRegistered) {
+                val activity = manifest.createElement("activity")
+                activity.setAttribute("android:name", R_ALL_ACTIVITY_NAME)
+                activity.setAttribute("android:label", "r/all")
+                activity.setAttribute("android:exported", "false")
+                activity.setAttribute("android:theme", "@android:style/Theme.DeviceDefault.NoActionBar")
+                application.appendChild(activity)
+            }
+        }
     }
 }

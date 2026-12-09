@@ -41,8 +41,8 @@ public final class RAllFeedHelper {
     }
 
     /**
-     * When the user selects the r/all tab in HomePagerScreen, routes to Reddit's
-     * internal deep-link handler for https://www.reddit.com/r/all (true r/all feed).
+     * When the user selects the r/all tab in HomePagerScreen, launches our native RIF-style
+     * RAllActivity (avoiding Reddit 2026.49.0's deep-link redirect from /r/all back to Home).
      */
     public static void maybeOpenTrueRAll(Object selectedTabUiModel) {
         if (selectedTabUiModel == null) return;
@@ -58,8 +58,7 @@ public final class RAllFeedHelper {
         }
         lastLaunchMs = now;
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(R_ALL_URL));
-            intent.setPackage(ctx.getPackageName());
+            Intent intent = new Intent(ctx, RAllActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.startActivity(intent);
         } catch (Throwable t) {
