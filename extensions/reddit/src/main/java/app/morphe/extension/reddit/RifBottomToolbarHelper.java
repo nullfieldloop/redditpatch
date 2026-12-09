@@ -29,14 +29,15 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * Docks compact RIF quick controls (Refresh + real one-tap Incognito toggle)
- * directly into MainActivity's bottom toolbar row (aligned with Reddit's bottom
- * navigation bar, above the system navigation bar inset — never hovering above the bar).
+ * Reserves a dedicated 40dp bottom strip below MainActivity's root content so
+ * RIF quick controls (Refresh + real one-tap Incognito toggle) sit cleanly
+ * without ever overlapping Reddit's base bottom navigation buttons.
  */
 public final class RifBottomToolbarHelper {
     private static final String MAIN_ACTIVITY_CLASS = "com.reddit.launch.main.MainActivity";
     private static final String TOOLBAR_TAG = "redditpatch_rif_bottom_toolbar";
     private static final String ANON_BTN_TAG = "redditpatch_rif_anon_btn";
+    private static final int BAR_HEIGHT_DP = 40;
 
     private static volatile boolean registered = false;
 
@@ -79,18 +80,46 @@ public final class RifBottomToolbarHelper {
                 return;
             }
 
-            LinearLayout bar = new LinearLayout(activity);
-            bar.setTag(TOOLBAR_TAG);
-            bar.setOrientation(LinearLayout.HORIZONTAL);
-            bar.setGravity(Gravity.CENTER_VERTICAL);
-            bar.setBackgroundColor(Color.TRANSPARENT);
-            bar.setPadding(dp(activity, 4), 0, dp(activity, 8), 0);
+            final int barHeightPx = dp(activity, BAR_HEIGHT_DP);
 
-            TextView refreshBtn = makeToolbarButton(activity, "↻", "#D7DADC");
+            // Shift MainActivity's root view up by BAR_HEIGHT_DP so our RIF bar never overlaps
+            // Reddit's own bottom navigation buttons.
+            final View appRoot = content.getChildCount() > 0 ? content.getChildAt(0) : null;
+            if (appRoot != null && appRoot.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams rootLp = (ViewGroup.MarginLayoutParams) appRoot.getLayoutParams();
+                if (rootLp.bottomMargin < barHeightPx) {
+                    rootLp.bottomMargin = barHeightPx;
+                    appRoot.setLayoutParams(rootLp);
+                }
+            }
+
+            LinearLayout container = new LinearLayout(activity);
+            container.setTag(TOOLBAR_TAG);
+            container.setOrientation(LinearLayout.VERTICAL);
+            container.setBackgroundColor(Color.parseColor("#0E1113"));
+
+            View topBorder = new View(activity);
+            topBorder.setBackgroundColor(Color.parseColor("#262626"));
+            container.addView(topBorder, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 1
+            ));
+
+            LinearLayout row = new LinearLayout(activity);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+
+            TextView refreshBtn = makeToolbarButton(activity, "↻  Refresh", "#D7DADC");
             refreshBtn.setContentDescription("Refresh feed");
-            refreshBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
             refreshBtn.setOnClickListener(v -> triggerPullToRefresh(activity));
-            bar.addView(refreshBtn);
+            row.addView(refreshBtn, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT, 1f
+            ));
+
+            View divider = new View(activity);
+            divider.setBackgroundColor(Color.parseColor("#262626"));
+            row.addView(divider, new LinearLayout.LayoutParams(
+                1, dp(activity, 20)
+            ));
 
             TextView anonBtn = makeToolbarButton(activity, anonLabel(), anonColor());
             anonBtn.setTag(ANON_BTN_TAG);
@@ -101,21 +130,26 @@ public final class RifBottomToolbarHelper {
                 if (!switched) {
                     Toast.makeText(
                         activity,
-                        "Anonymous toggle not ready yet — open Profile once or retry",
+                        "Anonymous toggle not ready yet — retry in a moment",
                         Toast.LENGTH_SHORT
                     ).show();
                 }
             });
-            bar.addView(anonBtn);
+            row.addView(anonBtn, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.MATCH_PARENT, 1f
+            ));
+
+            container.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, barHeightPx - 1
+            ));
 
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(activity, 48),
-                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
+                Gravity.BOTTOM
             );
-            lp.bottomMargin = 0;
 
-            bar.setOnApplyWindowInsetsListener((v, insets) -> {
+            container.setOnApplyWindowInsetsListener((v, insets) -> {
                 int navBottom = 0;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     Insets navInsets = insets.getInsets(WindowInsets.Type.navigationBars());
@@ -123,16 +157,20 @@ public final class RifBottomToolbarHelper {
                 } else {
                     navBottom = insets.getSystemWindowInsetBottom();
                 }
-                ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
-                if (params != null && params.bottomMargin != navBottom) {
-                    params.bottomMargin = navBottom;
-                    v.setLayoutParams(params);
+                v.setPadding(0, 0, 0, navBottom);
+                if (appRoot != null && appRoot.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams rootLp = (ViewGroup.MarginLayoutParams) appRoot.getLayoutParams();
+                    int desiredMargin = barHeightPx + navBottom;
+                    if (rootLp.bottomMargin != desiredMargin) {
+                        rootLp.bottomMargin = desiredMargin;
+                        appRoot.setLayoutParams(rootLp);
+                    }
                 }
                 return insets;
             });
 
-            content.addView(bar, lp);
-            bar.requestApplyInsets();
+            content.addView(container, lp);
+            container.requestApplyInsets();
         } catch (Throwable t) {
             CrashLogHelper.logException("RifBottomToolbarHelper", t);
         }
@@ -158,9 +196,6 @@ public final class RifBottomToolbarHelper {
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
         tv.setGravity(Gravity.CENTER);
-        tv.setMinWidth(dp(activity, 44));
-        tv.setMinHeight(dp(activity, 44));
-        tv.setPadding(dp(activity, 10), dp(activity, 6), dp(activity, 10), dp(activity, 6));
         return tv;
     }
 
