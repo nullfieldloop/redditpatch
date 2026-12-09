@@ -34,6 +34,8 @@ mkdir -p "$(dirname "$OUT_APK")"
   -e "Disable bottom bar auto-hide" \
   -e "Customize post layout" \
   -e "Hide post buttons" \
+  -e "Post quick buttons" \
+  -e "Disable post detail swipe" \
   -e "Colorize comment indent lines" \
   -e "Collapse all comments" \
   -e "AutoModerator comments" \

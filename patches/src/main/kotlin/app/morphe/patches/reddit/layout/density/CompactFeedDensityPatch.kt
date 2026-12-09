@@ -7,15 +7,18 @@
 package app.morphe.patches.reddit.layout.density
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.stringOption
 import app.morphe.patches.reddit.AppCompatibility
+import app.morphe.patches.reddit.misc.extension.redditExtensionPatch
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 
 internal const val LISTING_VIEW_MODE = "Lcom/reddit/listing/common/ListingViewMode;"
+internal const val SETTINGS_CLASS = "Lapp/morphe/extension/reddit/RedditPatchSettings;"
 
 internal fun resolveListingViewModeToEnum(classes: Collection<ClassDef>): Method {
     val cls = classes.firstOrNull { it.type == LISTING_VIEW_MODE }
@@ -31,6 +34,7 @@ val compactFeedDensityPatch = patch(
     description = "Forces RIF-style Compact or Classic feed density instead of oversized Card view.",
     default = true,
 ) {
+    dependsOn(redditExtensionPatch)
     compatibleWith(AppCompatibility.Reddit)
 
     val modeOption = stringOption(
@@ -50,17 +54,32 @@ val compactFeedDensityPatch = patch(
             "COMPACT" -> "COMPACT"
             else -> "CLASSIC"
         }
+        val overrideCode = """
+            invoke-static {}, $SETTINGS_CLASS->isCompactFeedEnabled()Z
+            move-result v0
+            if-eqz v0, :cond_default_density
+            sget-object v0, $LISTING_VIEW_MODE->$enumField:$LISTING_VIEW_MODE
+            return-object v0
+            :cond_default_density
+            nop
+        """.trimIndent()
+
         val cls = mutableClassDefBy(LISTING_VIEW_MODE)
         val toEnum = cls.methods.firstOrNull {
             it.name == "toEnum" && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;")
         } ?: throw PatchException("Could not find toEnum(String) in $LISTING_VIEW_MODE")
+        toEnum.addInstructionsWithLabels(0, overrideCode)
 
-        toEnum.addInstructions(
-            0,
-            """
-                sget-object v0, $LISTING_VIEW_MODE->$enumField:$LISTING_VIEW_MODE
-                return-object v0
-            """.trimIndent(),
-        )
+        // Reddit 2026.49.0's RedditListingViewModeRepository calls ListingViewMode.Companion.b(String)
+        // directly (bypassing the @JvmStatic bridge on ListingViewMode). Hook Companion's converter too.
+        val companionType = cls.staticFields.firstOrNull { it.name == "Companion" }?.type
+        if (companionType != null) {
+            val companionCls = mutableClassDefBy(companionType)
+            val companionToEnum = companionCls.methods.firstOrNull {
+                it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;") &&
+                    it.returnType == LISTING_VIEW_MODE
+            }
+            companionToEnum?.addInstructionsWithLabels(0, overrideCode)
+        }
     }
 }
