@@ -8,19 +8,16 @@ package app.morphe.patches.reddit.layout.navigation
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.reddit.AppCompatibility
 import app.morphe.patches.reddit.misc.extension.redditExtensionPatch
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
-import org.w3c.dom.Element
 
 internal const val POPULAR_HOME_TAB_VARIANT = "Lcom/reddit/feeds/features/delegates/PopularHomeTabVariant;"
 internal const val HOME_PAGER_TAB_UI_MODEL = "Lcom/reddit/feedslegacy/switcher/homepager/model/HomePagerScreenTabUiModel;"
 internal const val R_ALL_HELPER = "Lapp/morphe/extension/reddit/RAllFeedHelper;"
-internal const val R_ALL_ACTIVITY_NAME = "app.morphe.extension.reddit.RAllActivity"
 
 internal data class RestoreRAllTargets(
     val isTabShown: Method,
@@ -91,53 +88,5 @@ val restoreRAllPatch = patch(
                 move-result-object p2
             """.trimIndent(),
         )
-
-        // Route selection of the r/all tab to Reddit's internal deep-link handler for https://www.reddit.com/r/all.
-        val pagerPresenter = mutableClassDefBy(HOME_PAGER_PRESENTER)
-        val onTabSelected = pagerPresenter.methods.firstOrNull {
-            it.name == "k" &&
-                it.parameterTypes.size == 4 &&
-                it.parameterTypes[0].toString() == HOME_PAGER_TAB_UI_MODEL &&
-                it.returnType == "V"
-        } ?: throw PatchException("Could not find tab selection method k(...) in $HOME_PAGER_PRESENTER")
-
-        // p0 is homepager/b (with public final Session d), p1 is previous tab, p2 is newly selected tab.
-        onTabSelected.addInstructions(
-            0,
-            """
-                iget-object v0, p0, $HOME_PAGER_PRESENTER->d:Lcom/reddit/session/Session;
-                invoke-interface { v0 }, Lcom/reddit/session/Session;->getToken()Ljava/lang/String;
-                move-result-object v0
-                invoke-static { p2, v0 }, $R_ALL_HELPER->maybeOpenTrueRAll(Ljava/lang/Object;Ljava/lang/String;)Z
-                move-result v0
-                if-eqz v0, :continue_tab_select
-                return-void
-                :continue_tab_select
-                nop
-            """.trimIndent(),
-        )
-
-        document("AndroidManifest.xml").use { manifest ->
-            val application = manifest.getElementsByTagName("application").item(0) as? Element
-                ?: throw PatchException("AndroidManifest.xml has no <application> element.")
-
-            val activities = manifest.getElementsByTagName("activity")
-            var alreadyRegistered = false
-            for (i in 0 until activities.length) {
-                val el = activities.item(i) as? Element ?: continue
-                if (el.getAttribute("android:name") == R_ALL_ACTIVITY_NAME) {
-                    alreadyRegistered = true
-                    break
-                }
-            }
-            if (!alreadyRegistered) {
-                val activity = manifest.createElement("activity")
-                activity.setAttribute("android:name", R_ALL_ACTIVITY_NAME)
-                activity.setAttribute("android:label", "r/all")
-                activity.setAttribute("android:exported", "false")
-                activity.setAttribute("android:theme", "@android:style/Theme.DeviceDefault.NoActionBar")
-                application.appendChild(activity)
-            }
-        }
     }
 }
