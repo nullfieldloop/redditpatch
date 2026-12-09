@@ -222,18 +222,19 @@ public final class RAllActivity extends Activity {
 
         executor.execute(() -> {
             try {
+                StringBuilder diag = new StringBuilder();
                 String json = null;
                 if (bearerToken != null && !bearerToken.isEmpty()) {
-                    json = fetchJson(buildOAuthFeedUrl(sort, after), bearerToken);
+                    json = fetchJson(buildOAuthFeedUrl(sort, after, true), bearerToken, diag);
+                    if (json == null) {
+                        json = fetchJson(buildOAuthFeedUrl(sort, after, false), bearerToken, diag);
+                    }
                 }
                 if (json == null) {
-                    json = fetchJson(buildFeedUrl("https://www.reddit.com", sort, after), null);
+                    json = fetchJson(buildFeedUrl("https://www.reddit.com", sort, after), null, diag);
                 }
                 if (json == null) {
-                    json = fetchJson(buildFeedUrl("https://old.reddit.com", sort, after), null);
-                }
-                if (json == null) {
-                    throw new IllegalStateException("Unable to load r/all feed (token=" + (bearerToken != null && !bearerToken.isEmpty()) + ")");
+                    throw new IllegalStateException("Unable to load r/all (" + diag + ")");
                 }
                 PageResult result = parseListingJson(json);
                 mainHandler.post(() -> {
@@ -279,9 +280,13 @@ public final class RAllActivity extends Activity {
         }
     }
 
-    public static String buildOAuthFeedUrl(String sort, String after) {
+    public static String buildOAuthFeedUrl(String sort, String after, boolean withJsonExt) {
         StringBuilder sb = new StringBuilder();
-        sb.append("https://oauth.reddit.com/r/all/").append(sort).append("?raw_json=1&limit=25");
+        sb.append("https://oauth.reddit.com/r/all/").append(sort);
+        if (withJsonExt) {
+            sb.append(".json");
+        }
+        sb.append("?raw_json=1&limit=25");
         if (after != null && !after.isEmpty()) {
             sb.append("&after=").append(after);
         }
@@ -334,7 +339,7 @@ public final class RAllActivity extends Activity {
         return String.valueOf(score);
     }
 
-    private static String fetchJson(String urlStr, String token) {
+    private static String fetchJson(String urlStr, String token, StringBuilder diag) {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(urlStr);
@@ -345,10 +350,17 @@ public final class RAllActivity extends Activity {
             conn.setRequestProperty("User-Agent", USER_AGENT);
             conn.setRequestProperty("Accept", "application/json");
             if (token != null && !token.isEmpty()) {
-                conn.setRequestProperty("Authorization", "Bearer " + token);
+                String authHeader = token.regionMatches(true, 0, "Bearer ", 0, 7)
+                    ? token
+                    : "Bearer " + token;
+                conn.setRequestProperty("Authorization", authHeader);
             }
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) {
+                if (diag != null) {
+                    if (diag.length() > 0) diag.append("; ");
+                    diag.append(url.getHost()).append(" HTTP ").append(code);
+                }
                 return null;
             }
             try (BufferedReader reader = new BufferedReader(
@@ -361,7 +373,11 @@ public final class RAllActivity extends Activity {
                 }
                 return sb.toString();
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            if (diag != null) {
+                if (diag.length() > 0) diag.append("; ");
+                diag.append(t.getClass().getSimpleName()).append(": ").append(t.getMessage());
+            }
             return null;
         } finally {
             if (conn != null) {
