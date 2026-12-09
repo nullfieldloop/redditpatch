@@ -117,7 +117,7 @@ public final class RifBottomToolbarHelper {
      */
     @SuppressWarnings("unchecked")
     public static void customizeBottomNavTabs(List<Object> tabs) {
-        if (tabs == null) return;
+        if (tabs == null || !RedditPatchSettings.isRifBottomToolbarEnabled()) return;
         try {
             Object homeTab = null;
             Object inboxTab = null;

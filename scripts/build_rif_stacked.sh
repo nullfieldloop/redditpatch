@@ -12,7 +12,7 @@ INPUT_APKM="${INPUT_APKM:-/home/ramon/reddit/com.reddit.frontpage_2026.49.0-2649
 OUT_APK="${OUT_APK:-$REPO_ROOT/test/output/reddit-2026.49.0-rif-stacked.apk}"
 APP_NAME="${APP_NAME:-Reddit (RIF)}"
 
-JAVA21="${JAVA21:-$(find /usr/lib/jvm "$HOME/.local" -maxdepth 3 -name java 2>/dev/null | grep 21 | head -n 1)}"
+JAVA21="${JAVA21:-$(find /usr/lib/jvm "$HOME/.local" -maxdepth 3 -name java 2>/dev/null | grep 21 | head -n 1 || true)}"
 if [[ -z "$JAVA21" ]]; then
   echo "Error: Java 21 binary not found. Set JAVA21=/path/to/java." >&2
   exit 1

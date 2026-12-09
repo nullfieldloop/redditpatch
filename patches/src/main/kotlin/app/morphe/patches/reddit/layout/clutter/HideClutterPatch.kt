@@ -19,6 +19,7 @@ internal const val RECENTLY_VISITED_PRESENTER = "Lcom/reddit/screens/drawer/comm
 internal const val COMMUNITY_DRAWER_RECENT_DELEGATE = "Lcom/reddit/screens/drawer/community/f;"
 internal const val COMMUNITY_DRAWER_PRESENTER = "Lcom/reddit/screens/drawer/community/c;"
 internal const val DRAWER_CLUTTER_HELPER = "Lapp/morphe/extension/reddit/DrawerClutterHelper;"
+internal const val SETTINGS_CLASS = "Lapp/morphe/extension/reddit/RedditPatchSettings;"
 
 internal data class HideClutterTargets(
     val recentlyVisitedLoad: Method,
@@ -53,17 +54,26 @@ val hideClutterPatch = patch(
     dependsOn(redditExtensionPatch)
 
     execute {
+        val guardReturnVoid = """
+            invoke-static {}, $SETTINGS_CLASS->isHideDrawerClutterEnabled()Z
+            move-result v0
+            if-eqz v0, :allow_drawer_clutter
+            return-void
+            :allow_drawer_clutter
+            nop
+        """.trimIndent()
+
         val rvPresenter = mutableClassDefBy(RECENTLY_VISITED_PRESENTER)
         val rvMethod = rvPresenter.methods.firstOrNull {
             it.name == "O" && it.parameterTypes.isEmpty() && it.returnType == "V"
         } ?: throw PatchException("Could not find RecentlyVisited load method in $RECENTLY_VISITED_PRESENTER")
-        rvMethod.addInstructions(0, "return-void")
+        rvMethod.addInstructions(0, guardReturnVoid)
 
         val drawerDelegate = mutableClassDefBy(COMMUNITY_DRAWER_RECENT_DELEGATE)
         val drawerMethod = drawerDelegate.methods.firstOrNull {
             it.name == "a" && it.parameterTypes.isEmpty() && it.returnType == "V"
         } ?: throw PatchException("Could not find drawer recent refresh method in $COMMUNITY_DRAWER_RECENT_DELEGATE")
-        drawerMethod.addInstructions(0, "return-void")
+        drawerMethod.addInstructions(0, guardReturnVoid)
 
         val drawerPresenter = mutableClassDefBy(COMMUNITY_DRAWER_PRESENTER)
         val buildGamesSection = drawerPresenter.methods.firstOrNull {
@@ -74,7 +84,7 @@ val hideClutterPatch = patch(
         } ?: throw PatchException("Could not find drawer Games section builder V(ListBuilder, Z)V in $COMMUNITY_DRAWER_PRESENTER")
 
         // V(ListBuilder, boolean) exclusively populates the "Games on Reddit" drawer section;
-        // returning immediately skips adding it without touching R8-reused parameter registers.
-        buildGamesSection.addInstructions(0, "return-void")
+        // returning immediately when Hide drawer clutter is enabled skips adding it safely.
+        buildGamesSection.addInstructions(0, guardReturnVoid)
     }
 }
