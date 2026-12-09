@@ -83,13 +83,13 @@
         {
           "key": "feed-density",
           "title": "Feed density",
-          "description": "Choose Compact (RIF-style) or Classic feed density.",
+          "description": "Choose Classic (RIF-style, recommended for Compose UI) or Compact (experimental).",
           "required": true,
           "type": "kotlin.String",
-          "default": "COMPACT",
+          "default": "CLASSIC",
           "values": {
-            "Compact (RIF-style)": "COMPACT",
-            "Classic": "CLASSIC"
+            "Classic (RIF-style, recommended)": "CLASSIC",
+            "Compact (experimental)": "COMPACT"
           }
         }
       ]
