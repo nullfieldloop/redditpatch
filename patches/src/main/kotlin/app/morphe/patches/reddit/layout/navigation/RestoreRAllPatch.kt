@@ -131,8 +131,29 @@ val restoreRAllPatch = patch(
                 val activity = manifest.createElement("activity")
                 activity.setAttribute("android:name", R_ALL_ACTIVITY_NAME)
                 activity.setAttribute("android:label", "r/all")
-                activity.setAttribute("android:exported", "false")
+                activity.setAttribute("android:exported", "true")
+                activity.setAttribute("android:launchMode", "singleTask")
                 activity.setAttribute("android:theme", "@android:style/Theme.DeviceDefault.NoActionBar")
+
+                val intentFilter = manifest.createElement("intent-filter")
+                val action = manifest.createElement("action")
+                action.setAttribute("android:name", "android.intent.action.VIEW")
+                intentFilter.appendChild(action)
+
+                val catDefault = manifest.createElement("category")
+                catDefault.setAttribute("android:name", "android.intent.category.DEFAULT")
+                intentFilter.appendChild(catDefault)
+
+                val catBrowsable = manifest.createElement("category")
+                catBrowsable.setAttribute("android:name", "android.intent.category.BROWSABLE")
+                intentFilter.appendChild(catBrowsable)
+
+                val data = manifest.createElement("data")
+                data.setAttribute("android:scheme", "redditpatch")
+                data.setAttribute("android:host", "oauth")
+                intentFilter.appendChild(data)
+
+                activity.appendChild(intentFilter)
                 application.appendChild(activity)
             }
         }
