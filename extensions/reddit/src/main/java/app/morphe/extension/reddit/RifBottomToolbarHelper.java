@@ -31,7 +31,9 @@ public final class RifBottomToolbarHelper {
     private static final String MAIN_ACTIVITY_CLASS = "com.reddit.launch.main.MainActivity";
     // Built-in Reddit 2026.49.0 string resources:
     private static final int STR_ACTION_REFRESH = 0x7f1301d3;
-    private static final int STR_INCOGNITO_LABEL = 0x7f13113e;
+    private static final int STR_INCOGNITO_OFF = 0x7f1312af; // "Incognito"
+    private static final int STR_INCOGNITO_ON = 0x7f131146;  // "Turn Off Incognito"
+    private static final int STR_INCOGNITO_DESC = 0x7f13113e;
 
     private static volatile boolean registered = false;
     private static volatile WeakReference<Activity> mainActivityRef = new WeakReference<>(null);
@@ -95,15 +97,13 @@ public final class RifBottomToolbarHelper {
                 );
             }
             if (incognitoTemplate != null) {
+                Object sessionMode = tabFactory.getClass().getField("d").get(tabFactory);
+                boolean isIncognito = sessionMode != null && "INCOGNITO".equals(sessionMode.toString());
+                IncognitoQuickToggleHelper.setIncognitoActive(isIncognito);
                 Object anonIconLambda = dField.get(incognitoTemplate);
-                int anonLabel = STR_INCOGNITO_LABEL;
-                try {
-                    anonLabel = hl6Class.getField("b").getInt(incognitoTemplate);
-                } catch (Throwable ignored) {
-                    // Fallback to STR_INCOGNITO_LABEL.
-                }
+                int anonLabel = isIncognito ? STR_INCOGNITO_ON : STR_INCOGNITO_OFF;
                 nativeAnonTab = ctor.newInstance(
-                    gamesEnum, anonLabel, STR_INCOGNITO_LABEL, anonIconLambda
+                    gamesEnum, anonLabel, STR_INCOGNITO_DESC, anonIconLambda
                 );
             }
         } catch (Throwable t) {
