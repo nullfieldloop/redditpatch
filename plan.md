@@ -43,11 +43,13 @@ Compatible with **Morphe Manager v2.10.2+** and **`morphe-desktop` CLI**, follow
    - **Stay on until turned off**: Hook `RedditSessionManager` (`afterEnterIncognitoSessionMode`, session expiry/resume handlers) and `RedditAccountDataHelper` (`removeIncognitoAccount`) so Anonymous/Incognito mode never auto-exits on backgrounding, timeout, or app restart — it stays active until explicitly toggled off.
    - **One-tap Quick Toggle**: Surface a direct Anonymous/Incognito toggle button in the top bar / main header (or configurable quick-action slot) wired directly to `RedditSessionManager` / `AccountPickerViewModel.onIncognitoToggled`, avoiding the multi-step Profile → Account Switcher flow.
 
-### Phase 2 — Minimal Navigation & Clutter Removal
+### Phase 2 — Minimal Navigation, `r/all` & Clutter Removal
 1. **Minimal Bottom Bar (RIF-style)**:
    - Hook `com.reddit.widget.bottomnav.*` / tab eligibility (`GamesBottomNavVariant`, `GamesTabEligibilityServiceImpl`, `com.reddit.answers.*`, `Chat`, `Create`, `Discover`) with configurable options to hide Games, Answers, Chat, Create, and Discover tabs — keeping a minimal bar (e.g., Home + Inbox, or user-selected tabs).
 2. **Hide Clutter & Upsells**:
    - Suppress streak/achievement popups (`com.reddit.achievements.navbar.StreakPopupsViewModel`), screenshot share banners, Premium upsells, "Recently Visited" / recommended communities clutter (`CommunityDrawerRecentlyVisitedDelegate`), and in-feed recommendation carousels.
+3. **Restore / Surface `r/all` Feed (High Priority)**:
+   - Ensure `r/all` is always directly accessible from the feed switcher / community drawer without being hidden or buried behind Popular/Discover.
 
 ### Phase 3 — Compact / Classic Density & No Autoplay
 1. **Disable Video & GIF Autoplay by Default**:
@@ -60,6 +62,8 @@ Compatible with **Morphe Manager v2.10.2+** and **`morphe-desktop` CLI**, follow
    - Hook `CustomTabNavigationHelper` / `OpenLinksUserSettingsBottomSheet*` to prefer external browser (or user's default handler) instead of Reddit's in-app browser.
 2. **RIF-Style Defaults & QoL**:
    - Default feed/comment sort overrides, disable swipe-to-navigate quirks, optional AMOLED/dark theme refinements, and optional custom app icon.
+3. **Restore `r/random` Navigation (Low Priority)**:
+   - Add RIF-style `r/random` subreddit jump support once core feed, navigation, and media patches are complete.
 
 ---
 
