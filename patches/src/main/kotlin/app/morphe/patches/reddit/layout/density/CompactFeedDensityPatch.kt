@@ -6,19 +6,22 @@
 
 package app.morphe.patches.reddit.layout.density
 
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.stringOption
 import app.morphe.patches.reddit.AppCompatibility
-import app.morphe.patches.reddit.misc.extension.redditExtensionPatch
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 internal const val LISTING_VIEW_MODE = "Lcom/reddit/listing/common/ListingViewMode;"
-internal const val SETTINGS_CLASS = "Lapp/morphe/extension/reddit/RedditPatchSettings;"
+internal const val VIEW_MODE_REPOSITORY = "Lcom/reddit/listing/repository/a;"
 
 internal fun resolveListingViewModeToEnum(classes: Collection<ClassDef>): Method {
     val cls = classes.firstOrNull { it.type == LISTING_VIEW_MODE }
@@ -31,10 +34,9 @@ internal fun resolveListingViewModeToEnum(classes: Collection<ClassDef>): Method
 @Suppress("unused")
 val compactFeedDensityPatch = patch(
     name = "Compact feed density",
-    description = "Forces RIF-style Compact or Classic feed density instead of oversized Card view.",
+    description = "Defaults new installs to Classic (compact) feed density while keeping Reddit's Default view switcher working.",
     default = true,
 ) {
-    dependsOn(redditExtensionPatch)
     compatibleWith(AppCompatibility.Reddit)
 
     val modeOption = stringOption(
@@ -54,32 +56,27 @@ val compactFeedDensityPatch = patch(
             "COMPACT" -> "COMPACT"
             else -> "CLASSIC"
         }
-        val overrideCode = """
-            invoke-static {}, $SETTINGS_CLASS->isCompactFeedEnabled()Z
-            move-result v0
-            if-eqz v0, :cond_default_density
-            sget-object v0, $LISTING_VIEW_MODE->$enumField:$LISTING_VIEW_MODE
-            return-object v0
-            :cond_default_density
-            nop
-        """.trimIndent()
 
-        val cls = mutableClassDefBy(LISTING_VIEW_MODE)
-        val toEnum = cls.methods.firstOrNull {
-            it.name == "toEnum" && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;")
-        } ?: throw PatchException("Could not find toEnum(String) in $LISTING_VIEW_MODE")
-        toEnum.addInstructionsWithLabels(0, overrideCode)
+        // Only replace the default fallback (CARD -> CLASSIC) in RedditListingViewModeRepository.f()
+        // so Reddit's built-in Settings -> Default view (Card / Classic) switcher continues to work freely.
+        val repoCls = mutableClassDefBy(VIEW_MODE_REPOSITORY)
+        val getDefaultMethod = repoCls.methods.firstOrNull {
+            it.parameterTypes.isEmpty() && it.returnType == LISTING_VIEW_MODE
+        } ?: throw PatchException("Could not find getDefaultViewMode() in $VIEW_MODE_REPOSITORY")
 
-        // Reddit 2026.49.0's RedditListingViewModeRepository calls ListingViewMode.Companion.b(String)
-        // directly (bypassing the @JvmStatic bridge on ListingViewMode). Hook Companion's converter too.
-        val companionType = cls.staticFields.firstOrNull { it.name == "Companion" }?.type
-        if (companionType != null) {
-            val companionCls = mutableClassDefBy(companionType)
-            val companionToEnum = companionCls.methods.firstOrNull {
-                it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;") &&
-                    it.returnType == LISTING_VIEW_MODE
-            }
-            companionToEnum?.addInstructionsWithLabels(0, overrideCode)
+        val cardSgetIndex = getDefaultMethod.instructions.indexOfFirst { insn ->
+            insn.opcode == Opcode.SGET_OBJECT &&
+                (insn as? ReferenceInstruction)?.reference?.let { ref ->
+                    ref is FieldReference && ref.definingClass == LISTING_VIEW_MODE && ref.name == "CARD"
+                } == true
         }
+        if (cardSgetIndex < 0) {
+            throw PatchException("Could not find ListingViewMode.CARD fallback in $VIEW_MODE_REPOSITORY.${getDefaultMethod.name}")
+        }
+        val reg = (getDefaultMethod.instructions.elementAt(cardSgetIndex) as OneRegisterInstruction).registerA
+        getDefaultMethod.replaceInstruction(
+            cardSgetIndex,
+            "sget-object v$reg, $LISTING_VIEW_MODE->$enumField:$LISTING_VIEW_MODE",
+        )
     }
 }
