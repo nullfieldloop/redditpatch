@@ -64,19 +64,5 @@ val hideAdsPatch = patch(
                 """.trimIndent(),
             )
         }
-
-        // Short-circuit comment ad ViewModel loading so comment ads are never fetched or shown.
-        val commentAdVm = mutableClassDefBy(COMMENT_AD_VIEW_MODEL)
-        val loadMethod = commentAdVm.methods.firstOrNull {
-            it.parameterTypes.size == 1 && it.returnType == "Ljava/lang/Object;"
-        } ?: throw PatchException("Could not find comment ad load method in $COMMENT_AD_VIEW_MODEL")
-
-        loadMethod.addInstructions(
-            0,
-            """
-                const/4 v0, 0x0
-                return-object v0
-            """.trimIndent(),
-        )
     }
 }
