@@ -9,6 +9,7 @@ package app.morphe.patches.reddit
 import app.morphe.patches.reddit.ad.hideAdsPatch
 import app.morphe.patches.reddit.layout.clutter.hideClutterPatch
 import app.morphe.patches.reddit.layout.navigation.hideNavigationButtonsPatch
+import app.morphe.patches.reddit.layout.navigation.restoreRAllPatch
 import app.morphe.patches.reddit.misc.changeAppNamePatch
 import app.morphe.patches.reddit.misc.incognito.persistentIncognitoPatch
 import app.morphe.patches.reddit.misc.incognito.quickIncognitoTogglePatch
@@ -33,6 +34,7 @@ class PatchBundleContractTest {
         quickIncognitoTogglePatch,
         hideNavigationButtonsPatch,
         hideClutterPatch,
+        restoreRAllPatch,
     )
 
     @Test
