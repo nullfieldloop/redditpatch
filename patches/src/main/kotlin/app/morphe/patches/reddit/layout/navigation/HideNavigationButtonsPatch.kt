@@ -124,12 +124,17 @@ val hideNavigationButtonsPatch = patch(
                     ref.definingClass == "La57;" && ref.name == "m0"
                 } == true
         }
-        if (m0CallIdx != -1) {
+        if (m0CallIdx != -1 && m0CallIdx + 2 < buildInsns.size) {
             val listReg = (buildInsns[m0CallIdx] as FiveRegisterInstruction).registerC
+            val retReg = (buildInsns[m0CallIdx + 1] as com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction).registerA
+            // Insert at m0CallIdx + 2 (after the loop's branch target on m0CallIdx) so the loop
+            // exit never jumps over our customization hook.
             buildTabsMethod.addInstructions(
-                m0CallIdx,
+                m0CallIdx + 2,
                 """
                     invoke-static { v$listReg }, $RIF_BOTTOM_TOOLBAR_HELPER->customizeBottomNavTabs(Ljava/util/List;)V
+                    invoke-static { v$listReg }, La57;->m0(Ljava/lang/Iterable;)Lpiq;
+                    move-result-object v$retReg
                 """.trimIndent(),
             )
         }
