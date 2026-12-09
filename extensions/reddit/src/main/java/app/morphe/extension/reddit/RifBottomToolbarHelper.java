@@ -9,36 +9,34 @@ package app.morphe.extension.reddit;
 import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
-import android.graphics.Color;
-import android.graphics.Insets;
-import android.graphics.Typeface;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.util.TypedValue;
-import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
-import android.view.WindowInsets;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
 
+import java.lang.ref.WeakReference;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Places compact RIF quick controls (Refresh + real one-tap Incognito toggle)
- * directly on MainActivity's bottom toolbar row (centered between the remaining
- * Home and Inbox tabs once navigation clutter is hidden).
+ * Integrates RIF's Refresh and one-tap Anonymous (Incognito) controls directly into
+ * Reddit's native Jetpack Compose bottom navigation bar (zero overlay Views).
  */
 public final class RifBottomToolbarHelper {
     private static final String MAIN_ACTIVITY_CLASS = "com.reddit.launch.main.MainActivity";
-    private static final String TOOLBAR_TAG = "redditpatch_rif_bottom_toolbar";
-    private static final String ANON_BTN_TAG = "redditpatch_rif_anon_btn";
+    // Built-in Reddit 2026.49.0 string resources:
+    private static final int STR_ACTION_REFRESH = 0x7f1301d3;
+    private static final int STR_INCOGNITO_LABEL = 0x7f13113e;
 
     private static volatile boolean registered = false;
+    private static volatile WeakReference<Activity> mainActivityRef = new WeakReference<>(null);
+    private static volatile Object nativeRefreshTab = null;
+    private static volatile Object nativeAnonTab = null;
 
     private RifBottomToolbarHelper() {}
 
@@ -52,7 +50,7 @@ public final class RifBottomToolbarHelper {
             @Override
             public void onActivityResumed(Activity activity) {
                 if (activity != null && MAIN_ACTIVITY_CLASS.equals(activity.getClass().getName())) {
-                    attachOrRefresh(activity);
+                    mainActivityRef = new WeakReference<>(activity);
                 }
             }
 
@@ -65,102 +63,136 @@ public final class RifBottomToolbarHelper {
         });
     }
 
-    private static void attachOrRefresh(Activity activity) {
+    /**
+     * Called at exit of v7a0.<init> to construct native Lhl6 Compose bottom nav tabs for
+     * Refresh (repurposing BottomNavTab.Answers) and Anon (repurposing BottomNavTab.Games,
+     * reusing Reddit's own built-in Incognito Compose icon lambda from v7a0.m.d).
+     */
+    public static void onTabFactoryCreated(Object tabFactory) {
+        if (tabFactory == null) return;
         try {
-            ViewGroup content = activity.findViewById(android.R.id.content);
-            if (content == null) return;
+            ClassLoader cl = tabFactory.getClass().getClassLoader();
+            Class<?> tabEnum = Class.forName("com.reddit.launch.bottomnav.BottomNavTab", false, cl);
+            Class<?> hl6Class = Class.forName("hl6", false, cl);
+            Class<?> composableLambdaClass = Class.forName("androidx.compose.runtime.internal.a", false, cl);
 
-            View existing = content.findViewWithTag(TOOLBAR_TAG);
-            if (existing != null) {
-                TextView anonBtn = existing.findViewWithTag(ANON_BTN_TAG);
-                if (anonBtn != null) {
-                    updateAnonButton(anonBtn);
-                }
-                return;
-            }
-
-            LinearLayout bar = new LinearLayout(activity);
-            bar.setTag(TOOLBAR_TAG);
-            bar.setOrientation(LinearLayout.HORIZONTAL);
-            bar.setGravity(Gravity.CENTER_VERTICAL);
-            bar.setBackgroundColor(Color.TRANSPARENT);
-
-            TextView refreshBtn = makeToolbarButton(activity, "↻", "#D7DADC");
-            refreshBtn.setContentDescription("Refresh feed");
-            refreshBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
-            refreshBtn.setOnClickListener(v -> triggerPullToRefresh(activity));
-            bar.addView(refreshBtn);
-
-            TextView anonBtn = makeToolbarButton(activity, anonLabel(), anonColor());
-            anonBtn.setTag(ANON_BTN_TAG);
-            anonBtn.setContentDescription("Toggle Anonymous browsing");
-            anonBtn.setOnClickListener(v -> {
-                boolean switched = IncognitoQuickToggleHelper.triggerQuickToggle();
-                updateAnonButton(anonBtn);
-                if (!switched) {
-                    Toast.makeText(
-                        activity,
-                        "Sign in once first so Anon knows which account to return to",
-                        Toast.LENGTH_SHORT
-                    ).show();
-                }
-            });
-            bar.addView(anonBtn);
-
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                dp(activity, 52),
-                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
+            Constructor<?> ctor = hl6Class.getDeclaredConstructor(
+                tabEnum, int.class, int.class, composableLambdaClass
             );
-            lp.bottomMargin = 0;
+            ctor.setAccessible(true);
 
-            bar.setOnApplyWindowInsetsListener((v, insets) -> {
-                int navBottom = 0;
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    Insets navInsets = insets.getInsets(WindowInsets.Type.navigationBars());
-                    navBottom = navInsets.bottom;
-                } else {
-                    navBottom = insets.getSystemWindowInsetBottom();
-                }
-                ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
-                if (params != null && params.bottomMargin != navBottom) {
-                    params.bottomMargin = navBottom;
-                    v.setLayoutParams(params);
-                }
-                return insets;
-            });
+            Field dField = hl6Class.getField("d");
+            Object answersTemplate = tabFactory.getClass().getField("g").get(tabFactory);
+            Object incognitoTemplate = tabFactory.getClass().getField("m").get(tabFactory);
 
-            content.addView(bar, lp);
-            bar.requestApplyInsets();
+            Object answersEnum = tabEnum.getField("Answers").get(null);
+            Object gamesEnum = tabEnum.getField("Games").get(null);
+
+            if (answersTemplate != null) {
+                Object refreshIconLambda = dField.get(answersTemplate);
+                nativeRefreshTab = ctor.newInstance(
+                    answersEnum, STR_ACTION_REFRESH, STR_ACTION_REFRESH, refreshIconLambda
+                );
+            }
+            if (incognitoTemplate != null) {
+                Object anonIconLambda = dField.get(incognitoTemplate);
+                int anonLabel = STR_INCOGNITO_LABEL;
+                try {
+                    anonLabel = hl6Class.getField("b").getInt(incognitoTemplate);
+                } catch (Throwable ignored) {
+                    // Fallback to STR_INCOGNITO_LABEL.
+                }
+                nativeAnonTab = ctor.newInstance(
+                    gamesEnum, anonLabel, STR_INCOGNITO_LABEL, anonIconLambda
+                );
+            }
         } catch (Throwable t) {
             CrashLogHelper.logException("RifBottomToolbarHelper", t);
         }
     }
 
-    private static void updateAnonButton(TextView anonBtn) {
-        anonBtn.setText(anonLabel());
-        anonBtn.setTextColor(Color.parseColor(anonColor()));
+    /**
+     * Mutates the native ArrayList<Lhl6> built by v7a0.a(Z)Lpiq; so Reddit's own Compose
+     * bottom navigation bar renders: [ Home, Refresh, Anon, Inbox/Profile ] cleanly in one row.
+     */
+    @SuppressWarnings("unchecked")
+    public static void customizeBottomNavTabs(List<Object> tabs) {
+        if (tabs == null) return;
+        try {
+            Object homeTab = null;
+            Object inboxTab = null;
+            Object profileTab = null;
+
+            for (Object item : tabs) {
+                if (item == null) continue;
+                Object tabEnum = item.getClass().getField("a").get(item);
+                if (tabEnum == null) continue;
+                String name = tabEnum.toString();
+                if ("Home".equals(name)) {
+                    homeTab = item;
+                } else if ("UnifiedInbox".equals(name) || "Inbox".equals(name)) {
+                    if (inboxTab == null) inboxTab = item;
+                } else if ("Profile".equals(name)) {
+                    if (profileTab == null) profileTab = item;
+                }
+            }
+
+            List<Object> rifTabs = new ArrayList<>();
+            if (homeTab != null) rifTabs.add(homeTab);
+            if (nativeRefreshTab != null) rifTabs.add(nativeRefreshTab);
+            if (nativeAnonTab != null) rifTabs.add(nativeAnonTab);
+            if (inboxTab != null) {
+                rifTabs.add(inboxTab);
+            } else if (profileTab != null) {
+                rifTabs.add(profileTab);
+            }
+
+            if (!rifTabs.isEmpty()) {
+                tabs.clear();
+                tabs.addAll(rifTabs);
+            }
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RifBottomToolbarHelper", t);
+        }
     }
 
-    private static String anonLabel() {
-        return IncognitoQuickToggleHelper.isIncognitoActive() ? "Anon ●" : "Anon";
-    }
-
-    private static String anonColor() {
-        return IncognitoQuickToggleHelper.isIncognitoActive() ? "#FF8B60" : "#D7DADC";
-    }
-
-    private static TextView makeToolbarButton(Activity activity, String text, String hexColor) {
-        TextView tv = new TextView(activity);
-        tv.setText(text);
-        tv.setTextColor(Color.parseColor(hexColor));
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setGravity(Gravity.CENTER);
-        tv.setMinWidth(dp(activity, 48));
-        tv.setMinHeight(dp(activity, 48));
-        tv.setPadding(dp(activity, 12), dp(activity, 4), dp(activity, 12), dp(activity, 4));
-        return tv;
+    /**
+     * Intercepts native Compose bottom nav clicks in com.reddit.launch.bottomnav.b.invoke().
+     *
+     * @param hl6Tab the clicked Lhl6 tab item (this.b)
+     * @return true if handled (Refresh or Anon), false to proceed with normal Reddit navigation.
+     */
+    public static boolean handleNativeTabClick(Object hl6Tab) {
+        if (hl6Tab == null) return false;
+        try {
+            Object tabEnum = hl6Tab.getClass().getField("a").get(hl6Tab);
+            if (tabEnum == null) return false;
+            String name = tabEnum.toString();
+            if ("Answers".equals(name)) {
+                Activity activity = mainActivityRef.get();
+                if (activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
+                    triggerPullToRefresh(activity);
+                }
+                return true;
+            }
+            if ("Games".equals(name)) {
+                boolean switched = IncognitoQuickToggleHelper.triggerQuickToggle();
+                if (!switched) {
+                    Activity activity = mainActivityRef.get();
+                    if (activity != null) {
+                        Toast.makeText(
+                            activity,
+                            "Sign in once first so Anon knows which account to return to",
+                            Toast.LENGTH_SHORT
+                        ).show();
+                    }
+                }
+                return true;
+            }
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RifBottomToolbarHelper", t);
+        }
+        return false;
     }
 
     /**
@@ -201,11 +233,5 @@ public final class RifBottomToolbarHelper {
         } catch (Throwable t) {
             CrashLogHelper.logException("RifBottomToolbarHelper", t);
         }
-    }
-
-    private static int dp(Context context, int value) {
-        return Math.round(TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP, value, context.getResources().getDisplayMetrics()
-        ));
     }
 }
