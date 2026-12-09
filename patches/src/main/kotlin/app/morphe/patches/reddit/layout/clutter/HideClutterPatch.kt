@@ -12,6 +12,7 @@ import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.reddit.AppCompatibility
 import app.morphe.patches.reddit.misc.extension.redditExtensionPatch
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
@@ -74,6 +75,7 @@ val hideClutterPatch = patch(
                 it.returnType == "V"
         } ?: throw PatchException("Could not find drawer list builder V(ListBuilder, Z)V in $COMMUNITY_DRAWER_PRESENTER")
 
+        val listParamReg = if (AccessFlags.STATIC.isSet(buildDrawerList.accessFlags)) "p0" else "p1"
         val instructions = buildDrawerList.implementation?.instructions?.toList().orEmpty()
         val returnIndices = instructions.mapIndexedNotNull { idx, insn ->
             if (insn.opcode == Opcode.RETURN_VOID) idx else null
@@ -82,7 +84,7 @@ val hideClutterPatch = patch(
             buildDrawerList.addInstructions(
                 retIdx,
                 """
-                    invoke-static { p1 }, $DRAWER_CLUTTER_HELPER->filterDrawerItems(Ljava/util/List;)V
+                    invoke-static { $listParamReg }, $DRAWER_CLUTTER_HELPER->filterDrawerItems(Ljava/util/List;)V
                 """.trimIndent(),
             )
         }
