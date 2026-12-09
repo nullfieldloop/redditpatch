@@ -143,7 +143,8 @@ public final class RifBottomToolbarHelper {
             if (nativeAnonTab != null) rifTabs.add(nativeAnonTab);
             if (inboxTab != null) {
                 rifTabs.add(inboxTab);
-            } else if (profileTab != null) {
+            }
+            if (profileTab != null) {
                 rifTabs.add(profileTab);
             }
 
