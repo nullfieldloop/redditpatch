@@ -150,7 +150,7 @@
     },
     {
       "name": "Disable video autoplay",
-      "description": "Disables video and GIF autoplay by default (forces Never).",
+      "description": "Disables video and GIF autoplay at runtime across feeds and post detail pages.",
       "default": true,
       "category": null,
       "compatiblePackages": [

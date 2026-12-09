@@ -93,6 +93,17 @@ Compatible with **Morphe Manager v2.10.2+** and **`morphe-desktop` CLI**, follow
 
 ---
 
+### Real-Device Feedback Backlog (from `2026.49.0` on-phone test)
+- **Working**: `Reddit (RIF)` branding, Login (stacked with Morphe), Compact/Classic density, Ad-free feeds, Games/Answers removed.
+- **Fix / Build Next**:
+  1. **Fix Video/GIF Autoplay** — `valueOf` enum hook did not stop actual playback; hook the runtime `shouldAutoplay` / `RedditDataSaverModeSettings` / media player autoplay gate in `2026.49.0`.
+  2. **True `r/all` Feed Data** — `RestoreRAllPatch` currently renames the Popular tab label; wire the feed/screen to load actual `r/all` posts rather than `r/popular`.
+  3. **Incognito Toggle on Bottom Toolbar** — place a direct one-tap Anonymous/Incognito toggle button on the bottom navigation bar.
+  4. **Back Button & Explicit Refresh Button** — ensure single Back navigates back a page without auto-refreshing (rather than immediately exiting), and add an explicit Refresh button.
+  5. **RIF-Style Visual UX Overhaul** — tighten feed item layout, typography, colors/theme, and top/bottom bar chrome to look and feel like RIF is fun.
+
+---
+
 ## 3. Verification & Test Plan
 
 1. **Automated Build & Unit Checks (every PR)**:
