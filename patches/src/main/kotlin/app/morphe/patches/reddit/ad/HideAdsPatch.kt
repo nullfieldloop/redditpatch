@@ -43,8 +43,8 @@ internal fun resolveHideAdsTargets(classes: Collection<ClassDef>): HideAdsTarget
 @Suppress("unused")
 val hideAdsPatch = patch(
     name = "Hide ads",
-    description = "Hides promoted feed posts and in-thread comment ads.",
-    default = true,
+    description = "Hides promoted feed posts and in-thread comment ads (opt-in when stacking with MorpheApp/morphe-patches).",
+    default = false,
 ) {
     compatibleWith(AppCompatibility.Reddit)
 

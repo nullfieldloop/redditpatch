@@ -16,6 +16,7 @@ import app.morphe.patches.reddit.layout.navigation.resolveDisableAutoRefreshTarg
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -30,7 +31,7 @@ class Phase3PatchesTest {
         assertNotNull(compactFeedDensityPatch.options["feed-density"])
 
         assertEquals("Disable auto-refresh and back-to-exit refresh", disableAutoRefreshPatch.name)
-        assertTrue(disableAutoRefreshPatch.default)
+        assertFalse(disableAutoRefreshPatch.default)
 
         assertFailsWith<PatchException> { resolveDisableAutoplayTargets(emptyList()) }
         assertFailsWith<PatchException> { resolveListingViewModeToEnum(emptyList()) }
