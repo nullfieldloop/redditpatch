@@ -39,7 +39,9 @@ Compatible with **Morphe Manager v2.10.2+** and **`morphe-desktop` CLI**, follow
    - Hook `com.reddit.sharing.custom.url.ShareLinkFactory` (`getShortUrl` / `generateShareLink`) to strip tracking query parameters (`?utm_*`, `?share_id`, `/s/...` redirect wrappers) and output clean canonical `reddit.com` URLs.
 4. **Disable Telemetry & Analytics Noise**:
    - Gate ad/tracking analytics dispatchers (`com.reddit.ads.analytics.*`, startup tracking opt-in prompts) without breaking core auth or feed loading.
-5. **Persistent Anonymous (Incognito) Browsing + Quick Toggle**:
+5. **Disable Trackers (Attribution, Referrer & Third-Party Tracking SDKs)**:
+   - Strip/neutralize third-party & first-party trackers (ad attribution, install referrer, Branch/AppsFlyer/Firebase analytics uploaders, and outbound click-tracking beacons) without breaking login or feed loading.
+6. **Persistent Anonymous (Incognito) Browsing + Quick Toggle**:
    - **Stay on until turned off**: Hook `RedditSessionManager` (`afterEnterIncognitoSessionMode`, session expiry/resume handlers) and `RedditAccountDataHelper` (`removeIncognitoAccount`) so Anonymous/Incognito mode never auto-exits on backgrounding, timeout, or app restart — it stays active until explicitly toggled off.
    - **One-tap Quick Toggle**: Surface a direct Anonymous/Incognito toggle button in the top bar / main header (or configurable quick-action slot) wired directly to `RedditSessionManager` / `AccountPickerViewModel.onIncognitoToggled`, avoiding the multi-step Profile → Account Switcher flow.
 
@@ -51,17 +53,41 @@ Compatible with **Morphe Manager v2.10.2+** and **`morphe-desktop` CLI**, follow
 3. **Restore / Surface `r/all` Feed (High Priority)**:
    - Ensure `r/all` is always directly accessible from the feed switcher / community drawer without being hidden or buried behind Popular/Discover.
 
-### Phase 3 — Compact / Classic Density & No Autoplay
+### Phase 2b — In-App Morphe Settings & Crash/Exception Log Viewer
+1. **In-App Morphe Settings Menu**:
+   - Surface a `redditpatch` / Morphe settings entry inside Reddit's Settings screen so runtime-toggleable patches can be configured without repatching.
+2. **Crash & Exception Log Viewer**:
+   - Capture uncaught crashes and extension exceptions locally and expose a viewer/export screen inside Morphe Settings (matching `rifpatch`).
+
+### Phase 3 — Compact / Classic Density, No Autoplay & RIF Navigation Flow
 1. **Disable Video & GIF Autoplay by Default**:
    - Hook `RedditDataSaverModeSettings` / `VideoAutoPlaySettingsFlag` / `AutoplayVideoPreviewsOption` / `RedditVideoAutoplayPrefsTrackerVisibilityDelegate` so video and animated image previews never autoplay unless explicitly enabled.
 2. **Compact / Classic Feed Density**:
    - Force classic/compact feed view mode as default, tighten card/row spacing and thumbnail presentation where feasible in Compose/View feed items, and remove oversized media/poll/live-card chrome.
+3. **Disable Refresh on Back-to-Exit**:
+   - Prevent pressing Back from scrolling to the top or triggering a feed refresh when navigating back / exiting (`BottomNavBackExitVariant`, home pager back-press handlers).
+4. **Disable Feed Auto-Refresh**:
+   - Prevent automatic feed refresh / scroll-position reset when resuming the app from background or switching tabs.
+5. **RIF-Style Forward Button**:
+   - Record the screen/state popped on Back navigation and expose a RIF-style Forward button to jump back to where you were.
 
-### Phase 4 — RIF-Style UX Polish
+### Phase 4 — RIF-Style UX Polish & Feed Hygiene
 1. **Open Links Externally**:
    - Hook `CustomTabNavigationHelper` / `OpenLinksUserSettingsBottomSheet*` to prefer external browser (or user's default handler) instead of Reddit's in-app browser.
-2. **RIF-Style Defaults & QoL**:
-   - Default feed/comment sort overrides, disable swipe-to-navigate quirks, optional AMOLED/dark theme refinements, and optional custom app icon.
+2. **Hide "Recommended / Similar to" Feed Injections**:
+   - Strip non-subscribed community recommendation cards from Home feeds (separate from ads).
+3. **Remove Image Attribution Watermark & Hide Screenshot Share Popup**:
+   - Save/download images cleanly without Reddit's attribution banner and suppress the "This post looks better when you share it" screenshot popup.
+4. **Comment Navigation & AutoModerator Collapse**:
+   - Collapse AutoModerator / stickied bot comments by default and support RIF-style root-comment jumping (next/previous parent comment).
+5. **RIF-Style Defaults, Refresh Rate & Icons**:
+   - Default feed/comment sort overrides, disable swipe-to-navigate quirks, **Prefer high refresh rate** (90/120Hz on adaptive-refresh devices), optional AMOLED/dark theme refinements, and **Unlock premium app icons**.
+
+### Phase 5 — Power-User Filtering & Optional Parity Patches
+1. **Universal Content Filtering**:
+   - Configurable local keyword, subreddit, domain, flair, and author filters for posts and comment branches (ported from `rifpatch`).
+2. **Permanently Disable NSFW** *(opt-in, `default = false`)*:
+   - Optional NSFW lock that cannot be turned off in app settings (matching `rifpatch`).
 3. **Restore `r/random` Navigation (Low Priority)**:
    - Add RIF-style `r/random` subreddit jump support once core feed, navigation, and media patches are complete.
 
