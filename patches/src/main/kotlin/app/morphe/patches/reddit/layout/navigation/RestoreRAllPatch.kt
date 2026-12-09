@@ -88,5 +88,21 @@ val restoreRAllPatch = patch(
                 move-result-object p2
             """.trimIndent(),
         )
+
+        // Route selection of the r/all tab to Reddit's internal deep-link handler for https://www.reddit.com/r/all.
+        val pagerPresenter = mutableClassDefBy(HOME_PAGER_PRESENTER)
+        val onTabSelected = pagerPresenter.methods.firstOrNull {
+            it.name == "k" &&
+                it.parameterTypes.size == 4 &&
+                it.parameterTypes[0].toString() == HOME_PAGER_TAB_UI_MODEL &&
+                it.returnType == "V"
+        } ?: throw PatchException("Could not find tab selection method k(...) in $HOME_PAGER_PRESENTER")
+
+        onTabSelected.addInstructions(
+            0,
+            """
+                invoke-static { p1 }, $R_ALL_HELPER->maybeOpenTrueRAll(Ljava/lang/Object;)V
+            """.trimIndent(),
+        )
     }
 }
