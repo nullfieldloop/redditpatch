@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * so automatic backgrounding/inactivity timeouts do not exit Incognito unexpectedly.
  */
 public final class IncognitoPersistenceHelper {
-    private static final AtomicBoolean EXPLICIT_EXIT_REQUESTED = new AtomicBoolean(false);
+    private static final AtomicBoolean INCOGNITO_USER_ENABLED = new AtomicBoolean(false);
     private static final AtomicBoolean PERSISTENCE_ENABLED = new AtomicBoolean(true);
 
     private IncognitoPersistenceHelper() {}
@@ -27,19 +27,24 @@ public final class IncognitoPersistenceHelper {
     }
 
     /**
-     * Called when the user explicitly toggles Anonymous/Incognito mode off.
+     * Called when the user explicitly toggles Anonymous/Incognito mode on or off.
      */
-    public static void markExplicitExit() {
-        EXPLICIT_EXIT_REQUESTED.set(true);
+    public static void setUserIncognitoEnabled(boolean enabled) {
+        INCOGNITO_USER_ENABLED.set(enabled);
     }
 
     /**
-     * Returns true if automatic incognito teardown should be suppressed.
+     * Called when the user explicitly toggles Anonymous/Incognito mode off.
+     */
+    public static void markExplicitExit() {
+        INCOGNITO_USER_ENABLED.set(false);
+    }
+
+    /**
+     * Returns true only when persistence is enabled AND the user has explicitly turned
+     * Anonymous/Incognito mode on (never blocks normal login/session transitions).
      */
     public static boolean shouldBlockAutoExit() {
-        if (!PERSISTENCE_ENABLED.get()) {
-            return false;
-        }
-        return !EXPLICIT_EXIT_REQUESTED.getAndSet(false);
+        return PERSISTENCE_ENABLED.get() && INCOGNITO_USER_ENABLED.get();
     }
 }

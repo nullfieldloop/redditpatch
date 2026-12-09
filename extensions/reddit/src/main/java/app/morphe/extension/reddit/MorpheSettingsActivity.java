@@ -1,0 +1,104 @@
+/*
+ * Copyright 2026 nullfieldloop.
+ *
+ * Licensed under the GNU General Public License v3.0 (see LICENSE).
+ */
+
+package app.morphe.extension.reddit;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
+import android.widget.TextView;
+import android.widget.Toast;
+
+/**
+ * Self-contained Morphe Settings and Crash/Exception Log Viewer activity.
+ */
+public class MorpheSettingsActivity extends Activity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        RedditPatchSettings.init(this);
+        setTitle("redditpatch Settings");
+
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(pad, pad, pad, pad);
+
+        TextView header = new TextView(this);
+        header.setText("redditpatch — Morphe Settings");
+        header.setTextSize(20f);
+        header.setTypeface(null, Typeface.BOLD);
+        root.addView(header);
+
+        Switch incognitoSwitch = new Switch(this);
+        incognitoSwitch.setText("Persistent Anonymous (Incognito) browsing");
+        incognitoSwitch.setChecked(RedditPatchSettings.isPersistentIncognitoEnabled());
+        incognitoSwitch.setPadding(0, pad, 0, pad / 2);
+        incognitoSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+            RedditPatchSettings.setPersistentIncognitoEnabled(isChecked)
+        );
+        root.addView(incognitoSwitch);
+
+        Switch sanitizeSwitch = new Switch(this);
+        sanitizeSwitch.setText("Sanitize share links");
+        sanitizeSwitch.setChecked(RedditPatchSettings.isSanitizeShareLinksEnabled());
+        sanitizeSwitch.setPadding(0, pad / 2, 0, pad);
+        sanitizeSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+            RedditPatchSettings.setSanitizeShareLinksEnabled(isChecked)
+        );
+        root.addView(sanitizeSwitch);
+
+        TextView logsHeader = new TextView(this);
+        logsHeader.setText("Crash & Exception Logs");
+        logsHeader.setTextSize(16f);
+        logsHeader.setTypeface(null, Typeface.BOLD);
+        logsHeader.setPadding(0, pad, 0, pad / 2);
+        root.addView(logsHeader);
+
+        final TextView logsView = new TextView(this);
+        logsView.setTypeface(Typeface.MONOSPACE);
+        logsView.setTextSize(11f);
+        String logs = CrashLogHelper.readLogs(this);
+        logsView.setText(logs.isEmpty() ? "(No crashes or exceptions recorded)" : logs);
+        root.addView(logsView);
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setPadding(0, pad, 0, 0);
+
+        Button copyBtn = new Button(this);
+        copyBtn.setText("Copy logs");
+        copyBtn.setOnClickListener(v -> {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("redditpatch logs", CrashLogHelper.readLogs(this)));
+                Toast.makeText(this, "Copied logs to clipboard", Toast.LENGTH_SHORT).show();
+            }
+        });
+        buttons.addView(copyBtn);
+
+        Button clearBtn = new Button(this);
+        clearBtn.setText("Clear logs");
+        clearBtn.setOnClickListener(v -> {
+            CrashLogHelper.clearLogs(this);
+            logsView.setText("(No crashes or exceptions recorded)");
+            Toast.makeText(this, "Cleared logs", Toast.LENGTH_SHORT).show();
+        });
+        buttons.addView(clearBtn);
+
+        root.addView(buttons);
+        scroll.addView(root);
+        setContentView(scroll);
+    }
+}

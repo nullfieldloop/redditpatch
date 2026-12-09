@@ -101,6 +101,7 @@ val changeAppNamePatch = patch(
         }
 
         val rewrittenStrings = linkedMapOf<String, String>()
+        val referencedStringNames = linkedSetOf<String>()
         var originalPackage = ""
 
         document("AndroidManifest.xml").use { manifest ->
@@ -113,6 +114,10 @@ val changeAppNamePatch = patch(
             val newPrefix = "$targetPackage."
 
             fun rewriteSingle(value: String): String {
+                if (value.startsWith("@string/")) {
+                    referencedStringNames += value.removePrefix("@string/")
+                    return value
+                }
                 if (!value.startsWith(oldPrefix)) return value
                 val updated = newPrefix + value.removePrefix(oldPrefix)
                 rewrittenStrings[value] = updated
@@ -149,18 +154,42 @@ val changeAppNamePatch = patch(
             }
         }
 
+        // Rewrite @string/... provider authorities (e.g., provider_authority_file) in res/values/strings.xml.
+        if (originalPackage.isNotBlank() && originalPackage != targetPackage && referencedStringNames.isNotEmpty()) {
+            val oldPrefix = "$originalPackage."
+            val newPrefix = "$targetPackage."
+            runCatching {
+                document("res/values/strings.xml").use { strings ->
+                    val nodes = strings.getElementsByTagName("string")
+                    for (i in 0 until nodes.length) {
+                        val el = nodes.item(i) as? Element ?: continue
+                        if (el.getAttribute("name") !in referencedStringNames) continue
+                        val value = el.textContent?.trim().orEmpty()
+                        if (value.startsWith(oldPrefix)) {
+                            val updated = newPrefix + value.removePrefix(oldPrefix)
+                            el.textContent = updated
+                            rewrittenStrings[value] = updated
+                            rewrittenStrings["content://$value"] = "content://$updated"
+                        }
+                    }
+                }
+            }
+        }
+
         if (originalPackage.isBlank() || originalPackage == targetPackage || rewrittenStrings.isEmpty()) {
             return@finalize
         }
 
         val oldContentPrefix = "content://$originalPackage."
         val newContentPrefix = "content://$targetPackage."
+        // Only rewrite manifest-declared authorities/permissions and content:// URIs;
+        // do NOT rewrite bare "com.reddit.frontpage" strings used by auth/OAuth/Integrity.
         fun rewriteString(str: String): String? =
             rewrittenStrings[str]
-                ?: when {
-                    str == originalPackage -> targetPackage
-                    str.startsWith(oldContentPrefix) -> newContentPrefix + str.removePrefix(oldContentPrefix)
-                    else -> null
+                ?: if (str.startsWith(oldContentPrefix)) {
+                    newContentPrefix + str.removePrefix(oldContentPrefix)
+                } else {
+                    null
                 }
 
         // Configure PackageRenameHelper constants for runtime URI/authority rewriting.
