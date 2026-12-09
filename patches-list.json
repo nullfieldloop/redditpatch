@@ -21,7 +21,7 @@
               "version": "2026.49.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -73,7 +73,7 @@
               "version": "2026.49.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -100,7 +100,7 @@
               "version": "2026.49.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]
@@ -127,7 +127,7 @@
               "version": "2026.49.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 32,
               "description": null
             }
           ]

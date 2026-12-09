@@ -12,10 +12,36 @@ import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.reddit.AppCompatibility
 import app.morphe.patches.reddit.misc.extension.redditExtensionPatch
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.Method
 
-private const val ACCOUNT_PICKER_VM = "Lcom/reddit/screens/accountpicker/compose/AccountPickerViewModel;"
-private const val INCOGNITO_EXIT_USECASE = "Lcom/reddit/incognito/domain/e;"
-private const val INCOGNITO_HELPER = "Lapp/morphe/extension/reddit/IncognitoPersistenceHelper;"
+internal const val ACCOUNT_PICKER_VM = "Lcom/reddit/screens/accountpicker/compose/AccountPickerViewModel;"
+internal const val INCOGNITO_EXIT_USECASE = "Lcom/reddit/incognito/domain/e;"
+internal const val INCOGNITO_HELPER = "Lapp/morphe/extension/reddit/IncognitoPersistenceHelper;"
+
+internal data class PersistentIncognitoTargets(
+    val toggleMethod: Method,
+    val exitMethod: Method,
+)
+
+internal fun resolvePersistentIncognitoTargets(classes: Collection<ClassDef>): PersistentIncognitoTargets {
+    val byType = classes.associateBy { it.type }
+    val accountPickerVm = byType[ACCOUNT_PICKER_VM]
+        ?: throw PatchException("Missing AccountPickerViewModel class: $ACCOUNT_PICKER_VM")
+    val toggleMethod = accountPickerVm.methods.singleOrNull {
+        it.name == "O" &&
+            it.parameterTypes.size == 2 &&
+            it.parameterTypes[1].toString() == "Z"
+    } ?: throw PatchException("Expected unique AccountPickerViewModel incognito toggle method in $ACCOUNT_PICKER_VM")
+
+    val exitUseCase = byType[INCOGNITO_EXIT_USECASE]
+        ?: throw PatchException("Missing incognito exit use-case class: $INCOGNITO_EXIT_USECASE")
+    val exitMethod = exitUseCase.methods.singleOrNull {
+        it.name == "a" && it.parameterTypes.isEmpty() && it.returnType == "V"
+    } ?: throw PatchException("Expected unique incognito exit method in $INCOGNITO_EXIT_USECASE")
+
+    return PersistentIncognitoTargets(toggleMethod, exitMethod)
+}
 
 @Suppress("unused")
 val persistentIncognitoPatch = patch(

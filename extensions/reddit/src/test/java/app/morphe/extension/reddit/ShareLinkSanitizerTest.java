@@ -21,14 +21,24 @@ public class ShareLinkSanitizerTest {
 
     @Test
     public void stripsAllTrackingParamsCleanly() {
-        String input = "https://www.reddit.com/r/android/comments/abc123/test/?share_id=xyz&ref=share&rdt=12345";
+        String input = "https://www.reddit.com/r/android/comments/abc123/test/?share_id=xyz&ref=share&rdt=12345&rdt_cid=99&correlation_id=abc&web3xcss=1";
         String expected = "https://www.reddit.com/r/android/comments/abc123/test/";
         assertEquals(expected, ShareLinkSanitizer.sanitizeUrl(input));
     }
 
     @Test
-    public void handlesNullAndPlainUrls() {
+    public void stripsUppercaseAndCustomUtmParameters() {
+        String input = "https://www.reddit.com/r/android/comments/abc123/test/?UTM_SOURCE=share&utm_custom_tag=foo&sort=top";
+        String expected = "https://www.reddit.com/r/android/comments/abc123/test/?sort=top";
+        assertEquals(expected, ShareLinkSanitizer.sanitizeUrl(input));
+    }
+
+    @Test
+    public void handlesNullEmptyAndMalformedQueryStrings() {
         assertNull(ShareLinkSanitizer.sanitizeUrl(null));
+        assertEquals("", ShareLinkSanitizer.sanitizeUrl(""));
         assertEquals("https://www.reddit.com/r/android", ShareLinkSanitizer.sanitizeUrl("https://www.reddit.com/r/android"));
+        assertEquals("https://www.reddit.com/r/android", ShareLinkSanitizer.sanitizeUrl("https://www.reddit.com/r/android?"));
+        assertEquals("https://www.reddit.com/r/android#comments", ShareLinkSanitizer.sanitizeUrl("https://www.reddit.com/r/android?share_id=1#comments"));
     }
 }

@@ -9,9 +9,17 @@ package app.morphe.extension.reddit;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.After;
 import org.junit.Test;
 
 public class IncognitoPersistenceHelperTest {
+    @After
+    public void resetState() {
+        IncognitoPersistenceHelper.setPersistenceEnabled(true);
+        // Drain any pending explicit-exit flag.
+        IncognitoPersistenceHelper.shouldBlockAutoExit();
+    }
+
     @Test
     public void blocksAutoExitUnlessExplicitExitWasRequested() {
         IncognitoPersistenceHelper.setPersistenceEnabled(true);
@@ -22,5 +30,12 @@ public class IncognitoPersistenceHelperTest {
 
         // Subsequent automatic exits are blocked again.
         assertTrue(IncognitoPersistenceHelper.shouldBlockAutoExit());
+    }
+
+    @Test
+    public void allowsAutoExitWhenPersistenceIsDisabled() {
+        IncognitoPersistenceHelper.setPersistenceEnabled(false);
+        assertFalse(IncognitoPersistenceHelper.isPersistenceEnabled());
+        assertFalse(IncognitoPersistenceHelper.shouldBlockAutoExit());
     }
 }

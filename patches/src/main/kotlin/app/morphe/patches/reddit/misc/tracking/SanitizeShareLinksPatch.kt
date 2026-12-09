@@ -12,9 +12,22 @@ import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.reddit.AppCompatibility
 import app.morphe.patches.reddit.misc.extension.redditExtensionPatch
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.Method
 
-private const val SHARE_LINK_FACTORY = "Lcom/reddit/sharing/custom/url/a;"
-private const val SANITIZER_HELPER = "Lapp/morphe/extension/reddit/ShareLinkSanitizer;"
+internal const val SHARE_LINK_FACTORY = "Lcom/reddit/sharing/custom/url/a;"
+internal const val SANITIZER_HELPER = "Lapp/morphe/extension/reddit/ShareLinkSanitizer;"
+
+internal fun resolveShareLinkTarget(classes: Collection<ClassDef>): Method {
+    val factoryClass = classes.firstOrNull { it.type == SHARE_LINK_FACTORY }
+        ?: throw PatchException("Missing ShareLinkFactory class: $SHARE_LINK_FACTORY")
+    return factoryClass.methods.singleOrNull {
+        it.name == "c" &&
+            it.parameterTypes.size == 3 &&
+            it.parameterTypes[0].toString() == "Ljava/lang/String;" &&
+            it.returnType == "Ljava/lang/Object;"
+    } ?: throw PatchException("Expected unique ShareLinkFactory.getShortUrl in $SHARE_LINK_FACTORY")
+}
 
 @Suppress("unused")
 val sanitizeShareLinksPatch = patch(

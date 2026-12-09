@@ -11,10 +11,34 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.reddit.AppCompatibility
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.Method
 
-private const val FEED_AD_CONVERTER_A = "Lcom/reddit/ads/impl/feeds/converters/a;"
-private const val FEED_AD_CONVERTER_B = "Lcom/reddit/ads/impl/feeds/converters/b;"
-private const val COMMENT_AD_VIEW_MODEL = "Lcom/reddit/comments/elements/commentad/CommentAdViewModel;"
+internal const val FEED_AD_CONVERTER_A = "Lcom/reddit/ads/impl/feeds/converters/a;"
+internal const val FEED_AD_CONVERTER_B = "Lcom/reddit/ads/impl/feeds/converters/b;"
+internal const val COMMENT_AD_VIEW_MODEL = "Lcom/reddit/comments/elements/commentad/CommentAdViewModel;"
+
+internal data class HideAdsTargets(
+    val feedConverters: List<Method>,
+    val commentAdLoad: Method,
+)
+
+internal fun resolveHideAdsTargets(classes: Collection<ClassDef>): HideAdsTargets {
+    val byType = classes.associateBy { it.type }
+    val feedConverters = listOf(FEED_AD_CONVERTER_A, FEED_AD_CONVERTER_B).map { type ->
+        val cls = byType[type] ?: throw PatchException("Missing feed ad converter class: $type")
+        cls.methods.singleOrNull {
+            it.name == "a" && it.parameterTypes.size == 2 && it.returnType != "V"
+        } ?: throw PatchException("Expected unique feed ad converter method 'a' in $type")
+    }
+    val commentAdCls = byType[COMMENT_AD_VIEW_MODEL]
+        ?: throw PatchException("Missing comment ad ViewModel class: $COMMENT_AD_VIEW_MODEL")
+    val commentAdLoad = commentAdCls.methods.singleOrNull {
+        it.parameterTypes.size == 1 && it.returnType == "Ljava/lang/Object;"
+    } ?: throw PatchException("Expected unique comment ad load method in $COMMENT_AD_VIEW_MODEL")
+
+    return HideAdsTargets(feedConverters, commentAdLoad)
+}
 
 @Suppress("unused")
 val hideAdsPatch = patch(
