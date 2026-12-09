@@ -13,6 +13,6 @@ object AppCompatibility {
     internal val Reddit = Compatibility(
         name = "Reddit",
         packageName = "com.reddit.frontpage",
-        targets = listOf(AppTarget(version = "2026.49.0")),
+        targets = listOf(AppTarget(version = "2026.49.0", minSdk = 32)),
     )
 }
