@@ -105,7 +105,12 @@ val restoreRAllPatch = patch(
         onTabSelected.addInstructions(
             0,
             """
-                invoke-static { p2 }, $R_ALL_HELPER->maybeOpenTrueRAll(Ljava/lang/Object;)V
+                invoke-static { p2 }, $R_ALL_HELPER->maybeOpenTrueRAll(Ljava/lang/Object;)Z
+                move-result v0
+                if-eqz v0, :continue_tab_select
+                return-void
+                :continue_tab_select
+                nop
             """.trimIndent(),
         )
 
