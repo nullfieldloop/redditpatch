@@ -1,0 +1,58 @@
+{
+  "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
+  "version": "0.1.0-dev.1",
+  "patches": [
+    {
+      "name": "Change app name",
+      "description": "Changes the app name and optionally the package name for side-by-side (clone) installation.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.reddit.frontpage",
+          "name": "Reddit",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": null,
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "2026.49.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "app-name",
+          "title": "App name",
+          "description": "Choose 'Reddit (RIF)', keep the original 'Reddit', or enter a custom name.",
+          "required": true,
+          "type": "kotlin.String",
+          "default": "Reddit (RIF)",
+          "values": {
+            "Reddit (RIF)": "Reddit (RIF)",
+            "Keep original (Reddit)": "Reddit"
+          }
+        },
+        {
+          "key": "package-name",
+          "title": "Package name",
+          "description": "Set a custom package name to install side-by-side alongside stock Reddit, or leave empty to update in place.",
+          "required": false,
+          "type": "kotlin.String",
+          "default": "com.reddit.frontpage.rif",
+          "values": {
+            "Side-by-side (com.reddit.frontpage.rif)": "com.reddit.frontpage.rif",
+            "Keep original (update in place)": ""
+          }
+        }
+      ]
+    }
+  ]
+}
