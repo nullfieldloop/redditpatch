@@ -8,6 +8,9 @@ package app.morphe.patches.reddit
 
 import app.morphe.patches.reddit.ad.hideAdsPatch
 import app.morphe.patches.reddit.layout.clutter.hideClutterPatch
+import app.morphe.patches.reddit.layout.density.compactFeedDensityPatch
+import app.morphe.patches.reddit.layout.media.disableAutoplayPatch
+import app.morphe.patches.reddit.layout.navigation.disableAutoRefreshPatch
 import app.morphe.patches.reddit.layout.navigation.hideNavigationButtonsPatch
 import app.morphe.patches.reddit.layout.navigation.restoreRAllPatch
 import app.morphe.patches.reddit.misc.changeAppNamePatch
@@ -39,6 +42,9 @@ class PatchBundleContractTest {
         restoreRAllPatch,
         crashLogPatch,
         morpheSettingsPatch,
+        disableAutoplayPatch,
+        compactFeedDensityPatch,
+        disableAutoRefreshPatch,
     )
 
     @Test

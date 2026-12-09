@@ -55,8 +55,102 @@
       ]
     },
     {
+      "name": "Compact feed density",
+      "description": "Forces RIF-style Compact or Classic feed density instead of oversized Card view.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.reddit.frontpage",
+          "name": "Reddit",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": null,
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "2026.49.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "feed-density",
+          "title": "Feed density",
+          "description": "Choose Compact (RIF-style) or Classic feed density.",
+          "required": true,
+          "type": "kotlin.String",
+          "default": "COMPACT",
+          "values": {
+            "Compact (RIF-style)": "COMPACT",
+            "Classic": "CLASSIC"
+          }
+        }
+      ]
+    },
+    {
       "name": "Disable ad telemetry",
       "description": "Disables ad analytics dispatchers, ad tracking pixels, and incognito telemetry noise.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.reddit.frontpage",
+          "name": "Reddit",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": null,
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "2026.49.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Disable auto-refresh and back-to-exit refresh",
+      "description": "Prevents automatic feed refreshes on resume and disables scroll/refresh-on-back exit behavior.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.reddit.frontpage",
+          "name": "Reddit",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": null,
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "2026.49.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Disable video autoplay",
+      "description": "Disables video and GIF autoplay by default (forces Never).",
       "default": true,
       "category": null,
       "compatiblePackages": [
