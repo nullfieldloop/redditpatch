@@ -10,8 +10,9 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -21,18 +22,21 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 /**
- * Attaches a compact RIF-style quick toolbar (Refresh + one-tap Incognito toggle)
- * onto MainActivity's bottom overlay so both controls are always 1 tap away.
+ * Docks compact RIF quick controls (Refresh + real one-tap Incognito toggle)
+ * directly into MainActivity's bottom toolbar row (aligned with Reddit's bottom
+ * navigation bar, above the system navigation bar inset — never hovering above the bar).
  */
 public final class RifBottomToolbarHelper {
     private static final String MAIN_ACTIVITY_CLASS = "com.reddit.launch.main.MainActivity";
     private static final String TOOLBAR_TAG = "redditpatch_rif_bottom_toolbar";
+    private static final String ANON_BTN_TAG = "redditpatch_rif_anon_btn";
 
     private static volatile boolean registered = false;
 
@@ -48,7 +52,7 @@ public final class RifBottomToolbarHelper {
             @Override
             public void onActivityResumed(Activity activity) {
                 if (activity != null && MAIN_ACTIVITY_CLASS.equals(activity.getClass().getName())) {
-                    attachIfNeeded(activity);
+                    attachOrRefresh(activity);
                 }
             }
 
@@ -61,55 +65,43 @@ public final class RifBottomToolbarHelper {
         });
     }
 
-    private static void attachIfNeeded(Activity activity) {
+    private static void attachOrRefresh(Activity activity) {
         try {
             ViewGroup content = activity.findViewById(android.R.id.content);
             if (content == null) return;
-            if (content.findViewWithTag(TOOLBAR_TAG) != null) return;
+
+            View existing = content.findViewWithTag(TOOLBAR_TAG);
+            if (existing != null) {
+                TextView anonBtn = existing.findViewWithTag(ANON_BTN_TAG);
+                if (anonBtn != null) {
+                    updateAnonButton(anonBtn);
+                }
+                return;
+            }
 
             LinearLayout bar = new LinearLayout(activity);
             bar.setTag(TOOLBAR_TAG);
             bar.setOrientation(LinearLayout.HORIZONTAL);
             bar.setGravity(Gravity.CENTER_VERTICAL);
-            int padH = dp(activity, 10);
-            int padV = dp(activity, 6);
-            bar.setPadding(padH, padV, padH, padV);
+            bar.setBackgroundColor(Color.TRANSPARENT);
+            bar.setPadding(dp(activity, 4), 0, dp(activity, 8), 0);
 
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(Color.parseColor("#E61E1E1E"));
-            bg.setCornerRadius(dp(activity, 20));
-            bg.setStroke(dp(activity, 1), Color.parseColor("#3D3D3D"));
-            bar.setBackground(bg);
-            bar.setElevation(dp(activity, 6));
-
-            TextView refreshBtn = makePillButton(activity, "↻ Refresh", "#E8E8E8");
+            TextView refreshBtn = makeToolbarButton(activity, "↻", "#D7DADC");
+            refreshBtn.setContentDescription("Refresh feed");
+            refreshBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
             refreshBtn.setOnClickListener(v -> triggerPullToRefresh(activity));
             bar.addView(refreshBtn);
 
-            View divider = new View(activity);
-            divider.setBackgroundColor(Color.parseColor("#3D3D3D"));
-            LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(
-                dp(activity, 1), dp(activity, 16)
-            );
-            divLp.setMargins(dp(activity, 8), 0, dp(activity, 8), 0);
-            bar.addView(divider, divLp);
-
-            TextView anonBtn = makePillButton(activity, anonLabel(), anonColor());
+            TextView anonBtn = makeToolbarButton(activity, anonLabel(), anonColor());
+            anonBtn.setTag(ANON_BTN_TAG);
+            anonBtn.setContentDescription("Toggle Anonymous browsing");
             anonBtn.setOnClickListener(v -> {
-                if (IncognitoQuickToggleHelper.triggerQuickToggle()) {
-                    anonBtn.setText(anonLabel());
-                    anonBtn.setTextColor(Color.parseColor(anonColor()));
-                } else {
-                    boolean next = !IncognitoQuickToggleHelper.isIncognitoActive();
-                    if (!next) {
-                        IncognitoPersistenceHelper.markExplicitExit();
-                    }
-                    IncognitoQuickToggleHelper.setIncognitoActive(next);
-                    anonBtn.setText(anonLabel());
-                    anonBtn.setTextColor(Color.parseColor(anonColor()));
+                boolean switched = IncognitoQuickToggleHelper.triggerQuickToggle();
+                updateAnonButton(anonBtn);
+                if (!switched) {
                     Toast.makeText(
                         activity,
-                        next ? "Anonymous mode: ON" : "Anonymous mode: OFF",
+                        "Anonymous toggle not ready yet — open Profile once or retry",
                         Toast.LENGTH_SHORT
                     ).show();
                 }
@@ -118,32 +110,58 @@ public final class RifBottomToolbarHelper {
 
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(activity, 48),
                 Gravity.BOTTOM | Gravity.END
             );
-            lp.rightMargin = dp(activity, 14);
-            lp.bottomMargin = dp(activity, 72);
+            lp.rightMargin = dp(activity, 6);
+            lp.bottomMargin = 0;
+
+            bar.setOnApplyWindowInsetsListener((v, insets) -> {
+                int navBottom = 0;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Insets navInsets = insets.getInsets(WindowInsets.Type.navigationBars());
+                    navBottom = navInsets.bottom;
+                } else {
+                    navBottom = insets.getSystemWindowInsetBottom();
+                }
+                ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+                if (params != null && params.bottomMargin != navBottom) {
+                    params.bottomMargin = navBottom;
+                    v.setLayoutParams(params);
+                }
+                return insets;
+            });
+
             content.addView(bar, lp);
+            bar.requestApplyInsets();
         } catch (Throwable t) {
             CrashLogHelper.logException("RifBottomToolbarHelper", t);
         }
     }
 
+    private static void updateAnonButton(TextView anonBtn) {
+        anonBtn.setText(anonLabel());
+        anonBtn.setTextColor(Color.parseColor(anonColor()));
+    }
+
     private static String anonLabel() {
-        return IncognitoQuickToggleHelper.isIncognitoActive() ? "Anon: ON" : "Anon";
+        return IncognitoQuickToggleHelper.isIncognitoActive() ? "Anon ●" : "Anon";
     }
 
     private static String anonColor() {
-        return IncognitoQuickToggleHelper.isIncognitoActive() ? "#FF8B60" : "#E8E8E8";
+        return IncognitoQuickToggleHelper.isIncognitoActive() ? "#FF8B60" : "#D7DADC";
     }
 
-    private static TextView makePillButton(Activity activity, String text, String hexColor) {
+    private static TextView makeToolbarButton(Activity activity, String text, String hexColor) {
         TextView tv = new TextView(activity);
         tv.setText(text);
         tv.setTextColor(Color.parseColor(hexColor));
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setPadding(dp(activity, 4), dp(activity, 2), dp(activity, 4), dp(activity, 2));
+        tv.setGravity(Gravity.CENTER);
+        tv.setMinWidth(dp(activity, 44));
+        tv.setMinHeight(dp(activity, 44));
+        tv.setPadding(dp(activity, 10), dp(activity, 6), dp(activity, 10), dp(activity, 6));
         return tv;
     }
 
