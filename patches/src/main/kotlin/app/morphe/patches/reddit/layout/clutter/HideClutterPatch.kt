@@ -11,11 +11,15 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.reddit.AppCompatibility
+import app.morphe.patches.reddit.misc.extension.redditExtensionPatch
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 
 internal const val RECENTLY_VISITED_PRESENTER = "Lcom/reddit/screens/drawer/community/recentlyvisited/a;"
 internal const val COMMUNITY_DRAWER_RECENT_DELEGATE = "Lcom/reddit/screens/drawer/community/f;"
+internal const val COMMUNITY_DRAWER_PRESENTER = "Lcom/reddit/screens/drawer/community/c;"
+internal const val DRAWER_CLUTTER_HELPER = "Lapp/morphe/extension/reddit/DrawerClutterHelper;"
 
 internal data class HideClutterTargets(
     val recentlyVisitedLoad: Method,
@@ -43,10 +47,11 @@ internal fun resolveHideClutterTargets(classes: Collection<ClassDef>): HideClutt
 @Suppress("unused")
 val hideClutterPatch = patch(
     name = "Hide UI clutter",
-    description = "Suppresses Recently Visited community drawer clutter.",
+    description = "Suppresses Games on Reddit, Reddit Pro, and Recently Visited clutter from the community drawer.",
     default = true,
 ) {
     compatibleWith(AppCompatibility.Reddit)
+    dependsOn(redditExtensionPatch)
 
     execute {
         val rvPresenter = mutableClassDefBy(RECENTLY_VISITED_PRESENTER)
@@ -60,5 +65,26 @@ val hideClutterPatch = patch(
             it.name == "a" && it.parameterTypes.isEmpty() && it.returnType == "V"
         } ?: throw PatchException("Could not find drawer recent refresh method in $COMMUNITY_DRAWER_RECENT_DELEGATE")
         drawerMethod.addInstructions(0, "return-void")
+
+        val drawerPresenter = mutableClassDefBy(COMMUNITY_DRAWER_PRESENTER)
+        val buildDrawerList = drawerPresenter.methods.firstOrNull {
+            it.name == "V" &&
+                it.parameterTypes.size == 2 &&
+                it.parameterTypes[0].toString() == "Lkotlin/collections/builders/ListBuilder;" &&
+                it.returnType == "V"
+        } ?: throw PatchException("Could not find drawer list builder V(ListBuilder, Z)V in $COMMUNITY_DRAWER_PRESENTER")
+
+        val instructions = buildDrawerList.implementation?.instructions?.toList().orEmpty()
+        val returnIndices = instructions.mapIndexedNotNull { idx, insn ->
+            if (insn.opcode == Opcode.RETURN_VOID) idx else null
+        }
+        for (retIdx in returnIndices.asReversed()) {
+            buildDrawerList.addInstructions(
+                retIdx,
+                """
+                    invoke-static { p1 }, $DRAWER_CLUTTER_HELPER->filterDrawerItems(Ljava/util/List;)V
+                """.trimIndent(),
+            )
+        }
     }
 }

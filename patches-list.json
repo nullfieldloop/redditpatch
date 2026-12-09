@@ -177,7 +177,7 @@
     },
     {
       "name": "Hide UI clutter",
-      "description": "Suppresses Recently Visited community drawer clutter.",
+      "description": "Suppresses Games on Reddit, Reddit Pro, and Recently Visited clutter from the community drawer.",
       "default": true,
       "category": null,
       "compatiblePackages": [
