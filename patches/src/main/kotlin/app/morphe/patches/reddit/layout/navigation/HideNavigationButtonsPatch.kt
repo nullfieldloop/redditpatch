@@ -11,12 +11,20 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.reddit.AppCompatibility
+import app.morphe.patches.reddit.misc.extension.redditExtensionPatch
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 internal const val GAMES_ELIGIBILITY_REPO = "Lcom/reddit/devplatform/data/repository/d;"
 internal const val DEVVIT_GAMES_REPO = "Lcom/reddit/devplatform/data/repository/g;"
 internal const val ANSWERS_PREFS = "Lcom/reddit/answers/data/preferences/a;"
+internal const val BOTTOM_NAV_TAB_FACTORY = "Lv7a0;"
+internal const val BOTTOM_NAV_CLICK_HANDLER = "Lcom/reddit/launch/bottomnav/b;"
+internal const val RIF_BOTTOM_TOOLBAR_HELPER = "Lapp/morphe/extension/reddit/RifBottomToolbarHelper;"
 
 internal data class HideNavigationTargets(
     val gamesTabEligible: Method,
@@ -55,6 +63,7 @@ val hideNavigationButtonsPatch = patch(
     default = true,
 ) {
     compatibleWith(AppCompatibility.Reddit)
+    dependsOn(redditExtensionPatch)
 
     execute {
         val gamesRepo = mutableClassDefBy(GAMES_ELIGIBILITY_REPO)
@@ -86,5 +95,64 @@ val hideNavigationButtonsPatch = patch(
             it.name == "a" && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;") && it.returnType == "V"
         } ?: throw PatchException("Could not find Reddit Answers prefs method in $ANSWERS_PREFS")
         answersMethod.addInstructions(0, "return-void")
+
+        // 1. Capture native bottom nav tab factory (v7a0) at constructor exit to build native
+        //    Compose Refresh and Anon tabs using Reddit's own icons & labels.
+        val tabFactoryClass = mutableClassDefBy(BOTTOM_NAV_TAB_FACTORY)
+        val tabFactoryInit = tabFactoryClass.methods.firstOrNull { it.name == "<init>" }
+            ?: throw PatchException("Could not find constructor in $BOTTOM_NAV_TAB_FACTORY")
+        val initReturns = tabFactoryInit.implementation?.instructions?.toList().orEmpty()
+            .mapIndexedNotNull { idx, insn -> if (insn.opcode == Opcode.RETURN_VOID) idx else null }
+        for (retIdx in initReturns.asReversed()) {
+            tabFactoryInit.addInstructions(
+                retIdx,
+                """
+                    invoke-static/range { p0 .. p0 }, $RIF_BOTTOM_TOOLBAR_HELPER->onTabFactoryCreated(Ljava/lang/Object;)V
+                """.trimIndent(),
+            )
+        }
+
+        // 2. Customize the native ArrayList<Lhl6> inside v7a0.a(Z)Lpiq; right before La57;.m0(Iterable)
+        //    so Reddit's own Compose bottom toolbar renders [Home, Refresh, Anon, Inbox].
+        val buildTabsMethod = tabFactoryClass.methods.firstOrNull {
+            it.name == "a" && it.parameterTypes.map(CharSequence::toString) == listOf("Z") && it.returnType == "Lpiq;"
+        } ?: throw PatchException("Could not find a(Z)Lpiq; in $BOTTOM_NAV_TAB_FACTORY")
+        val buildInsns = buildTabsMethod.implementation?.instructions?.toList().orEmpty()
+        val m0CallIdx = buildInsns.indexOfLast { insn ->
+            insn.opcode == Opcode.INVOKE_STATIC &&
+                ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let { ref ->
+                    ref.definingClass == "La57;" && ref.name == "m0"
+                } == true
+        }
+        if (m0CallIdx != -1) {
+            val listReg = (buildInsns[m0CallIdx] as FiveRegisterInstruction).registerC
+            buildTabsMethod.addInstructions(
+                m0CallIdx,
+                """
+                    invoke-static { v$listReg }, $RIF_BOTTOM_TOOLBAR_HELPER->customizeBottomNavTabs(Ljava/util/List;)V
+                """.trimIndent(),
+            )
+        }
+
+        // 3. Intercept native Compose bottom nav clicks in com.reddit.launch.bottomnav.b.invoke()
+        //    so tapping Refresh or Anon runs our action and returns Unit.INSTANCE.
+        val clickHandlerClass = mutableClassDefBy(BOTTOM_NAV_CLICK_HANDLER)
+        val invokeMethod = clickHandlerClass.methods.firstOrNull {
+            it.name == "invoke" && it.parameterTypes.isEmpty() && it.returnType == "Ljava/lang/Object;"
+        } ?: throw PatchException("Could not find invoke()Ljava/lang/Object; in $BOTTOM_NAV_CLICK_HANDLER")
+        invokeMethod.addInstructions(
+            0,
+            """
+                move-object/from16 v0, p0
+                iget-object v0, v0, $BOTTOM_NAV_CLICK_HANDLER->b:Lhl6;
+                invoke-static { v0 }, $RIF_BOTTOM_TOOLBAR_HELPER->handleNativeTabClick(Ljava/lang/Object;)Z
+                move-result v0
+                if-eqz v0, :continue_nav_click
+                sget-object v0, Lkotlin/Unit;->a:Lkotlin/Unit;
+                return-object v0
+                :continue_nav_click
+                nop
+            """.trimIndent(),
+        )
     }
 }
