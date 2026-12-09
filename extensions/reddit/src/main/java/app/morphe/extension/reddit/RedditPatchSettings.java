@@ -24,6 +24,7 @@ public final class RedditPatchSettings {
     public static void init(Context context) {
         if (context == null) return;
         RAllFeedHelper.init(context);
+        IncognitoQuickToggleHelper.init(context);
         RifBottomToolbarHelper.init(context);
         SharedPreferences sp = context.getApplicationContext()
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
