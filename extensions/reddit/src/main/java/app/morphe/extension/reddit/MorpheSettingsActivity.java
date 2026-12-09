@@ -53,11 +53,47 @@ public class MorpheSettingsActivity extends Activity {
         Switch sanitizeSwitch = new Switch(this);
         sanitizeSwitch.setText("Sanitize share links");
         sanitizeSwitch.setChecked(RedditPatchSettings.isSanitizeShareLinksEnabled());
-        sanitizeSwitch.setPadding(0, pad / 2, 0, pad);
+        sanitizeSwitch.setPadding(0, pad / 2, 0, pad / 2);
         sanitizeSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
             RedditPatchSettings.setSanitizeShareLinksEnabled(isChecked)
         );
         root.addView(sanitizeSwitch);
+
+        Switch drawerClutterSwitch = new Switch(this);
+        drawerClutterSwitch.setText("Hide drawer clutter (Games / Recently Visited)");
+        drawerClutterSwitch.setChecked(RedditPatchSettings.isHideDrawerClutterEnabled());
+        drawerClutterSwitch.setPadding(0, pad / 2, 0, pad / 2);
+        drawerClutterSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+            RedditPatchSettings.setHideDrawerClutterEnabled(isChecked)
+        );
+        root.addView(drawerClutterSwitch);
+
+        Switch bottomToolbarSwitch = new Switch(this);
+        bottomToolbarSwitch.setText("RIF bottom toolbar (Refresh & Incognito tabs)");
+        bottomToolbarSwitch.setChecked(RedditPatchSettings.isRifBottomToolbarEnabled());
+        bottomToolbarSwitch.setPadding(0, pad / 2, 0, pad / 2);
+        bottomToolbarSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+            RedditPatchSettings.setRifBottomToolbarEnabled(isChecked)
+        );
+        root.addView(bottomToolbarSwitch);
+
+        Switch autoplaySwitch = new Switch(this);
+        autoplaySwitch.setText("Disable video & GIF autoplay");
+        autoplaySwitch.setChecked(RedditPatchSettings.isDisableAutoplayEnabled());
+        autoplaySwitch.setPadding(0, pad / 2, 0, pad / 2);
+        autoplaySwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+            RedditPatchSettings.setDisableAutoplayEnabled(isChecked)
+        );
+        root.addView(autoplaySwitch);
+
+        Switch compactFeedSwitch = new Switch(this);
+        compactFeedSwitch.setText("Classic/Compact feed density");
+        compactFeedSwitch.setChecked(RedditPatchSettings.isCompactFeedEnabled());
+        compactFeedSwitch.setPadding(0, pad / 2, 0, pad);
+        compactFeedSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+            RedditPatchSettings.setCompactFeedEnabled(isChecked)
+        );
+        root.addView(compactFeedSwitch);
 
         TextView logsHeader = new TextView(this);
         logsHeader.setText("Crash & Exception Logs");

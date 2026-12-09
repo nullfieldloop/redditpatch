@@ -16,6 +16,10 @@ public final class RedditPatchSettings {
     public static final String PREFS_NAME = "redditpatch_morphe_prefs";
     public static final String KEY_PERSISTENT_INCOGNITO = "persistent_incognito";
     public static final String KEY_SANITIZE_SHARE_LINKS = "sanitize_share_links";
+    public static final String KEY_HIDE_DRAWER_CLUTTER = "hide_drawer_clutter";
+    public static final String KEY_RIF_BOTTOM_TOOLBAR = "rif_bottom_toolbar";
+    public static final String KEY_DISABLE_AUTOPLAY = "disable_autoplay";
+    public static final String KEY_COMPACT_FEED = "compact_feed";
 
     private static volatile SharedPreferences prefs;
 
@@ -54,6 +58,54 @@ public final class RedditPatchSettings {
         SharedPreferences sp = prefs;
         if (sp != null) {
             sp.edit().putBoolean(KEY_SANITIZE_SHARE_LINKS, enabled).apply();
+        }
+    }
+
+    public static boolean isHideDrawerClutterEnabled() {
+        SharedPreferences sp = prefs;
+        return sp == null || sp.getBoolean(KEY_HIDE_DRAWER_CLUTTER, true);
+    }
+
+    public static void setHideDrawerClutterEnabled(boolean enabled) {
+        SharedPreferences sp = prefs;
+        if (sp != null) {
+            sp.edit().putBoolean(KEY_HIDE_DRAWER_CLUTTER, enabled).apply();
+        }
+    }
+
+    public static boolean isRifBottomToolbarEnabled() {
+        SharedPreferences sp = prefs;
+        return sp == null || sp.getBoolean(KEY_RIF_BOTTOM_TOOLBAR, true);
+    }
+
+    public static void setRifBottomToolbarEnabled(boolean enabled) {
+        SharedPreferences sp = prefs;
+        if (sp != null) {
+            sp.edit().putBoolean(KEY_RIF_BOTTOM_TOOLBAR, enabled).apply();
+        }
+    }
+
+    public static boolean isDisableAutoplayEnabled() {
+        SharedPreferences sp = prefs;
+        return sp == null || sp.getBoolean(KEY_DISABLE_AUTOPLAY, true);
+    }
+
+    public static void setDisableAutoplayEnabled(boolean enabled) {
+        SharedPreferences sp = prefs;
+        if (sp != null) {
+            sp.edit().putBoolean(KEY_DISABLE_AUTOPLAY, enabled).apply();
+        }
+    }
+
+    public static boolean isCompactFeedEnabled() {
+        SharedPreferences sp = prefs;
+        return sp == null || sp.getBoolean(KEY_COMPACT_FEED, true);
+    }
+
+    public static void setCompactFeedEnabled(boolean enabled) {
+        SharedPreferences sp = prefs;
+        if (sp != null) {
+            sp.edit().putBoolean(KEY_COMPACT_FEED, enabled).apply();
         }
     }
 }
