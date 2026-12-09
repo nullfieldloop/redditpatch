@@ -35,20 +35,20 @@ val compactFeedDensityPatch = patch(
 
     val modeOption = stringOption(
         key = "feed-density",
-        default = "COMPACT",
+        default = "CLASSIC",
         values = mapOf(
-            "Compact (RIF-style)" to "COMPACT",
-            "Classic" to "CLASSIC",
+            "Classic (RIF-style, recommended)" to "CLASSIC",
+            "Compact (experimental)" to "COMPACT",
         ),
         title = "Feed density",
-        description = "Choose Compact (RIF-style) or Classic feed density.",
+        description = "Choose Classic (RIF-style, recommended for Compose UI) or Compact (experimental).",
         required = true,
     )
 
     execute {
         val enumField = when (modeOption.value?.trim()?.uppercase()) {
-            "CLASSIC" -> "CLASSIC"
-            else -> "COMPACT"
+            "COMPACT" -> "COMPACT"
+            else -> "CLASSIC"
         }
         val cls = mutableClassDefBy(LISTING_VIEW_MODE)
         val toEnum = cls.methods.firstOrNull {
