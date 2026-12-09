@@ -21,19 +21,22 @@ public class IncognitoPersistenceHelperTest {
     }
 
     @Test
-    public void blocksAutoExitUnlessExplicitExitWasRequested() {
+    public void blocksAutoExitOnlyWhenUserEnabledIncognito() {
         IncognitoPersistenceHelper.setPersistenceEnabled(true);
+        IncognitoPersistenceHelper.setUserIncognitoEnabled(false);
+        // Never block normal login / non-incognito sessions.
+        assertFalse(IncognitoPersistenceHelper.shouldBlockAutoExit());
+
+        IncognitoPersistenceHelper.setUserIncognitoEnabled(true);
         assertTrue(IncognitoPersistenceHelper.shouldBlockAutoExit());
 
         IncognitoPersistenceHelper.markExplicitExit();
         assertFalse(IncognitoPersistenceHelper.shouldBlockAutoExit());
-
-        // Subsequent automatic exits are blocked again.
-        assertTrue(IncognitoPersistenceHelper.shouldBlockAutoExit());
     }
 
     @Test
     public void allowsAutoExitWhenPersistenceIsDisabled() {
+        IncognitoPersistenceHelper.setUserIncognitoEnabled(true);
         IncognitoPersistenceHelper.setPersistenceEnabled(false);
         assertFalse(IncognitoPersistenceHelper.isPersistenceEnabled());
         assertFalse(IncognitoPersistenceHelper.shouldBlockAutoExit());

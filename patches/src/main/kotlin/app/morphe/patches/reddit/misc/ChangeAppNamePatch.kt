@@ -155,12 +155,14 @@ val changeAppNamePatch = patch(
 
         val oldContentPrefix = "content://$originalPackage."
         val newContentPrefix = "content://$targetPackage."
+        // Only rewrite manifest-declared authorities/permissions and content:// URIs;
+        // do NOT rewrite bare "com.reddit.frontpage" strings used by auth/OAuth/Integrity.
         fun rewriteString(str: String): String? =
             rewrittenStrings[str]
-                ?: when {
-                    str == originalPackage -> targetPackage
-                    str.startsWith(oldContentPrefix) -> newContentPrefix + str.removePrefix(oldContentPrefix)
-                    else -> null
+                ?: if (str.startsWith(oldContentPrefix)) {
+                    newContentPrefix + str.removePrefix(oldContentPrefix)
+                } else {
+                    null
                 }
 
         // Configure PackageRenameHelper constants for runtime URI/authority rewriting.
