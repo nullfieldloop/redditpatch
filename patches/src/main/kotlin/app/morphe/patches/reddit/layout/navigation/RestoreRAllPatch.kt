@@ -98,10 +98,11 @@ val restoreRAllPatch = patch(
                 it.returnType == "V"
         } ?: throw PatchException("Could not find tab selection method k(...) in $HOME_PAGER_PRESENTER")
 
+        // p1 is the previous tab (nullable); p2 is the newly selected tab.
         onTabSelected.addInstructions(
             0,
             """
-                invoke-static { p1 }, $R_ALL_HELPER->maybeOpenTrueRAll(Ljava/lang/Object;)V
+                invoke-static { p2 }, $R_ALL_HELPER->maybeOpenTrueRAll(Ljava/lang/Object;)V
             """.trimIndent(),
         )
     }
