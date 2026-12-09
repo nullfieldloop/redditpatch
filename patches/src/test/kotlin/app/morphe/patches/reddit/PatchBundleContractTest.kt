@@ -9,6 +9,8 @@ package app.morphe.patches.reddit
 import app.morphe.patches.reddit.ad.hideAdsPatch
 import app.morphe.patches.reddit.misc.changeAppNamePatch
 import app.morphe.patches.reddit.misc.incognito.persistentIncognitoPatch
+import app.morphe.patches.reddit.misc.incognito.quickIncognitoTogglePatch
+import app.morphe.patches.reddit.misc.tracking.disableTelemetryPatch
 import app.morphe.patches.reddit.misc.tracking.sanitizeShareLinksPatch
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,7 +26,9 @@ class PatchBundleContractTest {
         changeAppNamePatch,
         hideAdsPatch,
         sanitizeShareLinksPatch,
+        disableTelemetryPatch,
         persistentIncognitoPatch,
+        quickIncognitoTogglePatch,
     )
 
     @Test

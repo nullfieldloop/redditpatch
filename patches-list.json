@@ -55,6 +55,33 @@
       ]
     },
     {
+      "name": "Disable ad telemetry",
+      "description": "Disables ad analytics dispatchers, ad tracking pixels, and incognito telemetry noise.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.reddit.frontpage",
+          "name": "Reddit",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": null,
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "2026.49.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Hide ads",
       "description": "Hides promoted feed posts and in-thread comment ads.",
       "default": true,
@@ -84,6 +111,33 @@
     {
       "name": "Persistent anonymous browsing",
       "description": "Keeps Anonymous (Incognito) browsing enabled across backgrounding and timeouts until explicitly turned off.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.reddit.frontpage",
+          "name": "Reddit",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": null,
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "2026.49.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Quick anonymous toggle",
+      "description": "Removes Anonymous (Incognito) NUX confirmation friction and wires a one-tap quick toggle bridge.",
       "default": true,
       "category": null,
       "compatiblePackages": [
