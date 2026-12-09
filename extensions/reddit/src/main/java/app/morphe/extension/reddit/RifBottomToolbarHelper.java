@@ -111,9 +111,8 @@ public final class RifBottomToolbarHelper {
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 dp(activity, 48),
-                Gravity.BOTTOM | Gravity.END
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL
             );
-            lp.rightMargin = dp(activity, 6);
             lp.bottomMargin = 0;
 
             bar.setOnApplyWindowInsetsListener((v, insets) -> {

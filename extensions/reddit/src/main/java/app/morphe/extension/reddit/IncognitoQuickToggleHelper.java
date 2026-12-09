@@ -103,7 +103,7 @@ public final class IncognitoQuickToggleHelper {
             if (!currentlyIncognito) {
                 IncognitoPersistenceHelper.setUserIncognitoEnabled(true);
                 Method enterBuilder = eventFactory.getMethod("d", String.class, boolean.class);
-                event = enterBuilder.invoke(null, "quick_toggle", false);
+                event = enterBuilder.invoke(null, null, false);
                 INCOGNITO_ACTIVE.set(true);
             } else {
                 IncognitoPersistenceHelper.markExplicitExit();
