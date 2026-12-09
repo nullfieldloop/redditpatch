@@ -217,6 +217,33 @@
       "options": []
     },
     {
+      "name": "Restore r/all feed",
+      "description": "Forces the Popular/All home pager tab to always be shown, allows it as a landing tab, and surfaces it as r/all.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.reddit.frontpage",
+          "name": "Reddit",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": null,
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "2026.49.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Sanitize share links",
       "description": "Strips tracking parameters and bypasses /s/ share redirect wrappers to output clean canonical Reddit URLs.",
       "default": true,
