@@ -50,7 +50,8 @@ import java.util.concurrent.Executors;
  */
 public final class RAllActivity extends Activity {
     private static final String[] SORTS = {"hot", "new", "top", "rising"};
-    private static final String USER_AGENT = "android:app.morphe.redditpatch:v0.1.0 (by /u/redditpatch)";
+    private static final String USER_AGENT =
+        "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -219,25 +220,26 @@ public final class RAllActivity extends Activity {
 
         executor.execute(() -> {
             try {
+                StringBuilder errors = new StringBuilder();
                 PageResult result = null;
-                String rss = fetchText(buildRssUrl("https://www.reddit.com", sort, after), "application/atom+xml, application/xml, text/xml");
+                String rss = fetchText(buildRssUrl("https://www.reddit.com", sort, after), "application/atom+xml, application/xml, text/xml", "www.rss", errors);
                 if (rss == null) {
-                    rss = fetchText(buildRssUrl("https://old.reddit.com", sort, after), "application/atom+xml, application/xml, text/xml");
+                    rss = fetchText(buildRssUrl("https://old.reddit.com", sort, after), "application/atom+xml, application/xml, text/xml", "old.rss", errors);
                 }
                 if (rss != null) {
                     result = parseAtomRss(rss);
                 }
                 if (result == null || result.items.isEmpty()) {
-                    String json = fetchText(buildFeedUrl("https://www.reddit.com", sort, after), "application/json");
+                    String json = fetchText(buildFeedUrl("https://www.reddit.com", sort, after), "application/json", "www.json", errors);
                     if (json == null) {
-                        json = fetchText(buildFeedUrl("https://old.reddit.com", sort, after), "application/json");
+                        json = fetchText(buildFeedUrl("https://old.reddit.com", sort, after), "application/json", "old.json", errors);
                     }
                     if (json != null) {
                         result = parseListingJson(json);
                     }
                 }
                 if (result == null) {
-                    throw new IllegalStateException("Unable to load r/all feed");
+                    throw new IllegalStateException("Unable to load r/all (" + errors + ")");
                 }
                 final PageResult finalResult = result;
                 mainHandler.post(() -> {
@@ -285,9 +287,9 @@ public final class RAllActivity extends Activity {
 
     public static String buildRssUrl(String baseUrl, String sort, String after) {
         StringBuilder sb = new StringBuilder();
-        sb.append(baseUrl).append("/r/all/");
+        sb.append(baseUrl).append("/r/all");
         if (!"hot".equals(sort)) {
-            sb.append(sort).append("/");
+            sb.append("/").append(sort);
         }
         sb.append(".rss?limit=25");
         if (after != null && !after.isEmpty()) {
@@ -422,7 +424,7 @@ public final class RAllActivity extends Activity {
         return String.valueOf(score);
     }
 
-    private static String fetchText(String urlStr, String acceptHeader) {
+    private static String fetchText(String urlStr, String acceptHeader, String label, StringBuilder errors) {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(urlStr);
@@ -434,6 +436,8 @@ public final class RAllActivity extends Activity {
             conn.setRequestProperty("Accept", acceptHeader);
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) {
+                if (errors.length() > 0) errors.append("; ");
+                errors.append(label).append("=").append(code);
                 return null;
             }
             try (BufferedReader reader = new BufferedReader(
@@ -446,7 +450,9 @@ public final class RAllActivity extends Activity {
                 }
                 return sb.toString();
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            if (errors.length() > 0) errors.append("; ");
+            errors.append(label).append("=").append(t.getClass().getSimpleName());
             return null;
         } finally {
             if (conn != null) {
