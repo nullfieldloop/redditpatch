@@ -24,6 +24,9 @@ public final class IncognitoQuickToggleHelper {
     private static final String PREFS_NAME = "redditpatch_incognito_prefs";
     private static final String KEY_LAST_USERNAME = "last_logged_in_username";
 
+    /** Account key used for Incognito / logged-out browsing (never a valid Reddit username). */
+    public static final String ANONYMOUS_ACCOUNT = "~anonymous";
+
     private static final AtomicBoolean INCOGNITO_ACTIVE = new AtomicBoolean(false);
     private static volatile SharedPreferences prefs;
     private static volatile String lastLoggedInUsername;
@@ -90,6 +93,55 @@ public final class IncognitoQuickToggleHelper {
         return INCOGNITO_ACTIVE.get();
     }
 
+    /**
+     * Returns which Reddit identity is active right now: the logged-in username, {@link #ANONYMOUS_ACCOUNT}
+     * for Incognito or logged-out sessions, or null when the live session has not been captured yet.
+     */
+    public static String currentAccountKey() {
+        Object session = getLiveSession();
+        if (session != null) {
+            try {
+                Object incog = session.getClass().getMethod("isIncognito").invoke(session);
+                if (incog instanceof Boolean && (Boolean) incog) {
+                    INCOGNITO_ACTIVE.set(true);
+                    return ANONYMOUS_ACCOUNT;
+                }
+                INCOGNITO_ACTIVE.set(false);
+                Object loggedIn = session.getClass().getMethod("isLoggedIn").invoke(session);
+                if (loggedIn instanceof Boolean && !(Boolean) loggedIn) return ANONYMOUS_ACCOUNT;
+                Object name = session.getClass().getMethod("getUsername").invoke(session);
+                if (name instanceof String && isRealUsername((String) name)) {
+                    captureUsernameFromSession(session);
+                    return (String) name;
+                }
+            } catch (Throwable ignored) {
+                // Fall through to cached state.
+            }
+        }
+        if (INCOGNITO_ACTIVE.get()) return ANONYMOUS_ACCOUNT;
+        return null;
+    }
+
+    /**
+     * Keeps PersistentIncognitoPatch's "user wants Incognito" flag in sync with the live session, so leaving
+     * Reddit's own screens (e.g. for r/all) never auto-exits an Incognito session the user entered by any path.
+     */
+    public static void syncPersistenceWithLiveSession() {
+        try {
+            if (isIncognitoActive()) {
+                IncognitoPersistenceHelper.setUserIncognitoEnabled(true);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    static boolean isRealUsername(String name) {
+        return name != null && !name.isEmpty()
+            && !"Reddit Incognito".equals(name)
+            && !"Reddit for Android".equals(name)
+            && !ANONYMOUS_ACCOUNT.equals(name);
+    }
+
     private static Object getLiveSession() {
         Object nux = nuxControllerRef.get();
         if (nux == null) return null;
@@ -119,9 +171,7 @@ public final class IncognitoQuickToggleHelper {
             Object nameObj = getUsername.invoke(session);
             if (nameObj instanceof String) {
                 String name = (String) nameObj;
-                if (!name.isEmpty()
-                    && !"Reddit Incognito".equals(name)
-                    && !"Reddit for Android".equals(name)) {
+                if (isRealUsername(name)) {
                     lastLoggedInUsername = name;
                     SharedPreferences sp = prefs;
                     if (sp != null) {
@@ -144,6 +194,9 @@ public final class IncognitoQuickToggleHelper {
         if (action != null) {
             if (isIncognitoActive()) {
                 IncognitoPersistenceHelper.markExplicitExit();
+            } else {
+                captureCurrentUsernameIfLoggedIn();
+                IncognitoPersistenceHelper.setUserIncognitoEnabled(true);
             }
             action.run();
             return true;
