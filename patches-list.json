@@ -312,7 +312,7 @@
     },
     {
       "name": "Persistent anonymous browsing",
-      "description": "Keeps Anonymous (Incognito) browsing enabled across backgrounding and timeouts until explicitly turned off.",
+      "description": "Keeps Anonymous (Incognito) browsing on until you turn it off: no 30-minute inactivity timeout, no exit when the app is swiped away or restarted, and no exit when opening links.",
       "default": true,
       "category": null,
       "compatiblePackages": [
