@@ -638,8 +638,9 @@ public final class RAllActivity extends Activity {
         m.add(0, 4, 3, "Sign-in settings");
         m.add(0, 5, 4, "Open posts inside r/all").setCheckable(true)
             .setChecked(RAllFeedHelper.isOpenPostsInsideEnabled());
-        m.add(0, 6, 5, "Popular + separate r/all tab (experimental)").setCheckable(true)
+        m.add(0, 6, 5, "Bring back Popular (r/all as own tab)").setCheckable(true)
             .setChecked(RAllFeedHelper.isSeparateTabEnabled());
+        m.add(0, 7, 6, "redditpatch settings…");
         menu.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1: {
@@ -674,6 +675,9 @@ public final class RAllActivity extends Activity {
                         : "r/all replaces the Popular tab") + " — restart Reddit to apply", Toast.LENGTH_LONG).show();
                     return true;
                 }
+                case 7:
+                    startActivity(new Intent(this, MorpheSettingsActivity.class));
+                    return true;
                 default:
                     return false;
             }

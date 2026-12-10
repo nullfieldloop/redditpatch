@@ -27,6 +27,7 @@ public class MorpheSettingsActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         RedditPatchSettings.init(this);
+        RAllFeedHelper.init(this);
         setTitle("redditpatch Settings");
 
         int pad = (int) (16 * getResources().getDisplayMetrics().density);
@@ -94,6 +95,41 @@ public class MorpheSettingsActivity extends Activity {
             RedditPatchSettings.setCompactFeedEnabled(isChecked)
         );
         root.addView(compactFeedSwitch);
+
+        TextView rallHeader = new TextView(this);
+        rallHeader.setText("r/all");
+        rallHeader.setTextSize(16f);
+        rallHeader.setTypeface(null, Typeface.BOLD);
+        rallHeader.setPadding(0, pad, 0, pad / 2);
+        root.addView(rallHeader);
+
+        Switch separateTabSwitch = new Switch(this);
+        separateTabSwitch.setText("Keep Popular and add a separate r/all tab (experimental, restart Reddit to apply)");
+        separateTabSwitch.setChecked(RAllFeedHelper.isSeparateTabEnabled());
+        separateTabSwitch.setPadding(0, pad / 2, 0, pad / 2);
+        separateTabSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            RAllFeedHelper.setSeparateTabEnabled(isChecked);
+            Toast.makeText(this, "Restart Reddit to apply", Toast.LENGTH_SHORT).show();
+        });
+        root.addView(separateTabSwitch);
+
+        Switch openInsideSwitch = new Switch(this);
+        openInsideSwitch.setText("Open posts inside r/all (comments, videos, voting)");
+        openInsideSwitch.setChecked(RAllFeedHelper.isOpenPostsInsideEnabled());
+        openInsideSwitch.setPadding(0, pad / 2, 0, pad / 2);
+        openInsideSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+            RAllFeedHelper.setOpenPostsInsideEnabled(isChecked)
+        );
+        root.addView(openInsideSwitch);
+
+        Switch returnSwitch = new Switch(this);
+        returnSwitch.setText("Return to r/all after viewing a post in Reddit");
+        returnSwitch.setChecked(RAllFeedHelper.isReturnToRAllEnabled());
+        returnSwitch.setPadding(0, pad / 2, 0, pad);
+        returnSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
+            RAllFeedHelper.setReturnToRAllEnabled(isChecked)
+        );
+        root.addView(returnSwitch);
 
         TextView logsHeader = new TextView(this);
         logsHeader.setText("Crash & Exception Logs");
