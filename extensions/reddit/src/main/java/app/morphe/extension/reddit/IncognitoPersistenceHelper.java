@@ -44,6 +44,19 @@ public final class IncognitoPersistenceHelper {
      * Returns true only when persistence is enabled AND the user has explicitly turned
      * Anonymous/Incognito mode on (never blocks normal login/session transitions).
      */
+    /**
+     * Hooked into RedditDeepLinkActivity, which normally exits Incognito before opening any deep link
+     * (including posts opened from r/all). Returns the value Reddit should treat as "session is incognito":
+     * false keeps the Incognito session and routes the link inside it.
+     */
+    public static boolean incognitoForDeepLinkExit(boolean sessionIsIncognito) {
+        if (sessionIsIncognito && PERSISTENCE_ENABLED.get()) {
+            INCOGNITO_USER_ENABLED.set(true);
+            return false;
+        }
+        return sessionIsIncognito;
+    }
+
     public static boolean shouldBlockAutoExit() {
         return PERSISTENCE_ENABLED.get() && INCOGNITO_USER_ENABLED.get();
     }

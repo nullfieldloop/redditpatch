@@ -41,4 +41,16 @@ public class IncognitoPersistenceHelperTest {
         assertFalse(IncognitoPersistenceHelper.isPersistenceEnabled());
         assertFalse(IncognitoPersistenceHelper.shouldBlockAutoExit());
     }
+
+    @Test
+    public void deepLinksKeepIncognitoWhenPersistent() {
+        IncognitoPersistenceHelper.setPersistenceEnabled(true);
+        org.junit.Assert.assertFalse(IncognitoPersistenceHelper.incognitoForDeepLinkExit(true));
+        org.junit.Assert.assertTrue(IncognitoPersistenceHelper.shouldBlockAutoExit());
+        org.junit.Assert.assertFalse(IncognitoPersistenceHelper.incognitoForDeepLinkExit(false));
+        IncognitoPersistenceHelper.setPersistenceEnabled(false);
+        org.junit.Assert.assertTrue(IncognitoPersistenceHelper.incognitoForDeepLinkExit(true));
+        IncognitoPersistenceHelper.setPersistenceEnabled(true);
+        IncognitoPersistenceHelper.markExplicitExit();
+    }
 }

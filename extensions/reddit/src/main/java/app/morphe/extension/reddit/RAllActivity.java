@@ -6,27 +6,44 @@
 
 package app.morphe.extension.reddit;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.util.Base64;
+import android.util.LruCache;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.webkit.CookieManager;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.AbsListView;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -34,28 +51,57 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Native RIF-style r/all feed Activity backed by Reddit's OAuth2 API (oauth.reddit.com)
- * using a user-supplied personal-use Reddit "installed app" client_id.
+ * Native r/all feed Activity styled after the official Reddit app, backed by Reddit's OAuth2 API
+ * (oauth.reddit.com). Posts open in the Reddit app itself.
+ *
+ * <p>Sign-in uses the same method as rifpatch: an in-app WebView login against
+ * {@code www.reddit.com/api/v1/authorize.compact} with a known-working installed-app client
+ * (overridable via patch options or the setup panel), intercepting the redirect URI in-process.
  */
 public final class RAllActivity extends Activity {
-    private static final String[] SORTS = {"hot", "new", "top", "rising"};
-    private static final String USER_AGENT = "android:app.morphe.redditpatch:v0.1.0 (by /u/redditpatch)";
-    public static final String REDIRECT_URI = "redditpatch://oauth";
+    static final String EXTRA_RETURNING = "redditpatch_rall_returning";
+    private static final long FEED_CACHE_TTL_MS = 30L * 60L * 1000L;
+
+    /** Survives the Activity being destroyed while a post is open, so returning restores the feed and scroll. */
+    private static final class FeedCache {
+        String account;
+        String sort;
+        String time;
+        String after;
+        List<PostItem> posts;
+        int firstVisible;
+        int topOffset;
+        long savedAt;
+    }
+
+    private static volatile FeedCache feedCache;
+    // Reddit dark theme palette.
+    private static final int C_BG = Color.parseColor("#0E1113");
+    private static final int C_DIVIDER = Color.parseColor("#1F2629");
+    private static final int C_TEXT = Color.parseColor("#F2F4F5");
+    private static final int C_TEXT_2 = Color.parseColor("#8BA2AD");
+    private static final int C_PILL = Color.parseColor("#1D2529");
+    private static final int C_PILL_ACTIVE = Color.parseColor("#2A3236");
+    private static final int C_ACCENT = Color.parseColor("#FF4500");
+    private static final int C_NSFW = Color.parseColor("#E00055");
+    private static final int C_MEDIA_BG = Color.parseColor("#181C1F");
 
     private static final String PREFS_NAME = "redditpatch_rall_oauth";
     private static final String KEY_CLIENT_ID = "client_id";
@@ -63,42 +109,84 @@ public final class RAllActivity extends Activity {
     private static final String KEY_REFRESH_TOKEN = "refresh_token";
     private static final String KEY_EXPIRES_AT = "expires_at";
     private static final String KEY_OAUTH_STATE = "oauth_state";
+    private static final String KEY_REDIRECT_URI = "redirect_uri";
+    private static final String KEY_TOKEN_CLIENT_ID = "token_client_id";
+    private static final String KEY_MIGRATED_V3 = "migrated_rif_login_v3";
+    private static final String KEY_COMPACT = "compact_view";
+    private static final String KEY_SORT = "sort";
+    private static final String KEY_TIME = "time";
+    private static final String KEY_LAST_ACCOUNT = "last_account";
+    private static final String KEY_DEVICE_ID = "anon_device_id";
+    private static final String KEY_PENDING_ACCOUNT = "pending_login_account";
+    private static final String ANON = IncognitoQuickToggleHelper.ANONYMOUS_ACCOUNT;
+    private static final String[] TOKEN_KEYS = {
+        "access_token", "refresh_token", "expires_at", "token_client_id",
+    };
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService imageExecutor = Executors.newFixedThreadPool(3);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final List<PostItem> posts = new ArrayList<>();
+    private final Set<String> revealed = new HashSet<>();
+    private final LruCache<String, Bitmap> imageCache = new LruCache<String, Bitmap>(
+        (int) Math.min(Runtime.getRuntime().maxMemory() / 1024 / 8, 48 * 1024)) {
+        @Override
+        protected int sizeOf(String key, Bitmap value) {
+            return Math.max(1, value.getByteCount() / 1024);
+        }
+    };
 
-    private int sortIndex = 0;
+    private String sort = "hot";
+    private String time = "day";
+    private boolean compactView = false;
     private String afterToken = null;
     private boolean loading = false;
+    private boolean loadFailed = false;
+    private int screenWidth;
 
     private TextView statusView;
-    private Button sortButton;
-    private Button loadMoreButton;
+    private TextView sortSubtitle;
+    private TextView incognitoButton;
+    private TextView incognitoBanner;
+    private TextView signInBanner;
+    private TextView accountLabel;
+    /** Reddit identity r/all is currently shown for: a username, or {@link #ANON}. */
+    private String account = ANON;
+    private TextView footerView;
     private LinearLayout setupPanel;
     private EditText clientIdInput;
+    private EditText redirectUriInput;
+    private FrameLayout contentFrame;
+    private LinearLayout loginOverlay;
+    private WebView loginWebView;
+    private boolean redirectHandled;
     private ListView listView;
     private PostAdapter adapter;
 
     public static final class PostItem {
-        public final String title;
-        public final String subreddit;
-        public final String domain;
-        public final String permalink;
-        public final int score;
-        public final int numComments;
-        public final boolean over18;
-
-        public PostItem(String title, String subreddit, String domain, String permalink,
-                        int score, int numComments, boolean over18) {
-            this.title = title;
-            this.subreddit = subreddit;
-            this.domain = domain;
-            this.permalink = permalink;
-            this.score = score;
-            this.numComments = numComments;
-            this.over18 = over18;
-        }
+        public String id = "";
+        public String title = "";
+        public String subreddit = "";
+        public String subredditIcon;
+        public int subredditColor;
+        public String author = "";
+        public String domain = "";
+        public String permalink = "";
+        public String url = "";
+        public String selftext = "";
+        public String flair = "";
+        public long createdUtc;
+        public int score;
+        public int numComments;
+        public boolean over18;
+        public boolean spoiler;
+        public boolean isSelf;
+        public boolean isVideo;
+        public boolean isGallery;
+        public String previewUrl;
+        public int previewW;
+        public int previewH;
+        public String thumbnailUrl;
     }
 
     public static final class PageResult {
@@ -114,84 +202,95 @@ public final class RAllActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        migrateLegacyPrefs();
+        SharedPreferences prefs = getPrefs();
+        compactView = prefs.getBoolean(KEY_COMPACT, false);
+        sort = prefs.getString(KEY_SORT, "hot");
+        time = prefs.getString(KEY_TIME, "day");
+        screenWidth = getResources().getDisplayMetrics().widthPixels;
+
+        // Draw edge-to-edge and pad for the status/navigation bars ourselves so the toolbar is never covered.
+        try {
+            getWindow().setDecorFitsSystemWindows(false);
+            getWindow().setStatusBarColor(Color.TRANSPARENT);
+            getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        } catch (Throwable ignored) {
+        }
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.BLACK);
+        root.setBackgroundColor(C_BG);
 
-        // Top RIF-style toolbar
-        LinearLayout toolbar = new LinearLayout(this);
-        toolbar.setOrientation(LinearLayout.HORIZONTAL);
-        toolbar.setBackgroundColor(Color.parseColor("#141414"));
-        toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        int pad = dp(8);
-        toolbar.setPadding(pad, dp(10), pad, dp(10));
-
-        Button backBtn = makeToolbarButton("←");
-        backBtn.setOnClickListener(v -> finish());
-        toolbar.addView(backBtn);
-
-        TextView titleView = new TextView(this);
-        titleView.setText("r/all");
-        titleView.setTextColor(Color.WHITE);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        titleView.setTypeface(Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
-            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-        );
-        titleLp.setMargins(dp(8), 0, dp(8), 0);
-        toolbar.addView(titleView, titleLp);
-
-        sortButton = makeToolbarButton("Hot ▾");
-        sortButton.setOnClickListener(v -> {
-            sortIndex = (sortIndex + 1) % SORTS.length;
-            updateSortLabel();
-            loadPage(true);
-        });
-        toolbar.addView(sortButton);
-
-        Button refreshBtn = makeToolbarButton("↻");
-        refreshBtn.setOnClickListener(v -> loadPage(true));
-        toolbar.addView(refreshBtn);
-
-        Button setupBtn = makeToolbarButton("⚙");
-        setupBtn.setOnClickListener(v -> toggleSetupPanel());
-        toolbar.addView(setupBtn);
-
-        root.addView(toolbar, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        root.addView(buildToolbar(), new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(56)
         ));
 
-        // Inline one-time OAuth setup panel
+        View toolbarDivider = new View(this);
+        toolbarDivider.setBackgroundColor(C_DIVIDER);
+        root.addView(toolbarDivider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+
+        incognitoBanner = new TextView(this);
+        incognitoBanner.setText("🕶  You're browsing anonymously — posts open in Incognito");
+        incognitoBanner.setTextColor(C_TEXT);
+        incognitoBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        incognitoBanner.setBackgroundColor(Color.parseColor("#2B1F3D"));
+        incognitoBanner.setPadding(dp(16), dp(6), dp(16), dp(6));
+        incognitoBanner.setVisibility(View.GONE);
+        root.addView(incognitoBanner);
+
+        signInBanner = new TextView(this);
+        signInBanner.setTextColor(C_TEXT);
+        signInBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        signInBanner.setBackgroundColor(Color.parseColor("#13262E"));
+        signInBanner.setPadding(dp(16), dp(8), dp(16), dp(8));
+        signInBanner.setVisibility(View.GONE);
+        signInBanner.setOnClickListener(v -> startOAuthLogin());
+        root.addView(signInBanner);
+
         setupPanel = buildSetupPanel();
+        setupPanel.setVisibility(View.GONE);
         root.addView(setupPanel, new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
         statusView = new TextView(this);
-        statusView.setTextColor(Color.parseColor("#AAAAAA"));
+        statusView.setTextColor(C_TEXT_2);
         statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        statusView.setPadding(dp(12), dp(8), dp(12), dp(8));
+        statusView.setPadding(dp(16), dp(10), dp(16), dp(10));
         statusView.setVisibility(View.GONE);
         root.addView(statusView);
 
         listView = new ListView(this);
-        listView.setBackgroundColor(Color.BLACK);
-        listView.setDivider(new ColorDrawable(Color.parseColor("#222222")));
-        listView.setDividerHeight(1);
+        listView.setBackgroundColor(C_BG);
+        listView.setCacheColorHint(C_BG);
+        listView.setDivider(new ColorDrawable(C_DIVIDER));
+        listView.setDividerHeight(Math.max(1, dp(1) / 2));
+        listView.setSelector(new ColorDrawable(Color.TRANSPARENT));
 
-        loadMoreButton = new Button(this);
-        loadMoreButton.setText("Load more");
-        loadMoreButton.setTextColor(Color.WHITE);
-        loadMoreButton.setBackgroundColor(Color.parseColor("#1E1E1E"));
-        loadMoreButton.setOnClickListener(v -> loadPage(false));
-        listView.addFooterView(loadMoreButton);
+        footerView = new TextView(this);
+        footerView.setGravity(Gravity.CENTER);
+        footerView.setTextColor(C_TEXT_2);
+        footerView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        footerView.setPadding(0, dp(18), 0, dp(18));
+        footerView.setOnClickListener(v -> {
+            if (loadFailed) loadPage(posts.isEmpty());
+        });
+        listView.addFooterView(footerView, null, false);
 
         adapter = new PostAdapter();
         listView.setAdapter(adapter);
         listView.setOnItemClickListener((parent, view, position, id) -> {
-            if (position >= 0 && position < posts.size()) {
-                openPost(posts.get(position));
+            if (position >= 0 && position < posts.size()) openPost(posts.get(position));
+        });
+        listView.setOnScrollListener(new AbsListView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(AbsListView view, int scrollState) {}
+
+            @Override
+            public void onScroll(AbsListView view, int first, int visible, int total) {
+                if (!loading && !loadFailed && afterToken != null && total > 0 && first + visible >= total - 5) {
+                    loadPage(false);
+                }
             }
         });
 
@@ -199,62 +298,392 @@ public final class RAllActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ));
 
-        setContentView(root);
+        contentFrame = new FrameLayout(this);
+        contentFrame.setBackgroundColor(C_BG);
+        contentFrame.addView(root, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        contentFrame.setOnApplyWindowInsetsListener((v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            Insets ime = insets.getInsets(WindowInsets.Type.ime());
+            v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
+            return WindowInsets.CONSUMED;
+        });
+        setContentView(contentFrame);
         updateSortLabel();
+        IncognitoQuickToggleHelper.syncPersistenceWithLiveSession();
+        account = resolveAccount();
+        updateAccountUi();
+        if (!restoreFromCache()) loadPage(true);
+    }
 
-        if (!handleOAuthRedirect(getIntent())) {
-            if (hasOAuthToken()) {
-                setupPanel.setVisibility(View.GONE);
-                loadPage(true);
-            } else {
-                setupPanel.setVisibility(View.VISIBLE);
-                statusView.setText("Sign in once with your Reddit personal-use Client ID to load r/all.");
-                statusView.setVisibility(View.VISIBLE);
-            }
-        }
+    private boolean restoreFromCache() {
+        FeedCache c = feedCache;
+        if (c == null || c.posts == null || c.posts.isEmpty()) return false;
+        if (System.currentTimeMillis() - c.savedAt > FEED_CACHE_TTL_MS) return false;
+        if (!account.equals(c.account) || !sort.equals(c.sort) || !time.equals(c.time)) return false;
+        posts.clear();
+        posts.addAll(c.posts);
+        afterToken = c.after;
+        adapter.notifyDataSetChanged();
+        footerView.setText(afterToken != null ? "Loading…" : "You've reached the end");
+        statusView.setVisibility(View.GONE);
+        final int first = c.firstVisible;
+        final int top = c.topOffset;
+        listView.post(() -> listView.setSelectionFromTop(first, top));
+        return true;
+    }
+
+    private void saveToCache() {
+        if (posts.isEmpty()) return;
+        FeedCache c = new FeedCache();
+        c.account = account;
+        c.sort = sort;
+        c.time = time;
+        c.after = afterToken;
+        c.posts = new ArrayList<>(posts);
+        c.firstVisible = listView.getFirstVisiblePosition();
+        View top = listView.getChildAt(0);
+        c.topOffset = top == null ? 0 : top.getTop() - listView.getPaddingTop();
+        c.savedAt = System.currentTimeMillis();
+        feedCache = c;
     }
 
     @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        handleOAuthRedirect(intent);
+    protected void onPause() {
+        super.onPause();
+        saveToCache();
+    }
+
+    /** Leave r/all on purpose: Reddit's Home pager goes back to the tab you came from. */
+    private void exitRAll() {
+        feedCache = null;
+        RAllFeedHelper.onExplicitExit();
+        finish();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        IncognitoQuickToggleHelper.syncPersistenceWithLiveSession();
+        refreshAccountContext();
+    }
+
+    /** Re-reads the active Reddit identity (account switch / Incognito) and reloads r/all if it changed. */
+    private void refreshAccountContext() {
+        if (account == null) return;
+        String next = resolveAccount();
+        boolean changed = !next.equals(account);
+        account = next;
+        updateAccountUi();
+        if (changed) {
+            posts.clear();
+            adapter.notifyDataSetChanged();
+            loadPage(true);
+        }
+    }
+
+    private String resolveAccount() {
+        String key = null;
+        try {
+            key = IncognitoQuickToggleHelper.currentAccountKey();
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllActivity", t);
+        }
+        SharedPreferences prefs = getPrefs();
+        if (key == null) key = prefs.getString(KEY_LAST_ACCOUNT, ANON);
+        prefs.edit().putString(KEY_LAST_ACCOUNT, key).apply();
+        if (!ANON.equals(key)) migrateLegacyTokensTo(key);
+        return key;
+    }
+
+    private void updateAccountUi() {
+        boolean anonymous = ANON.equals(account);
+        boolean incognito = false;
+        try {
+            incognito = IncognitoQuickToggleHelper.isIncognitoActive();
+        } catch (Throwable ignored) {
+        }
+        if (accountLabel != null) {
+            accountLabel.setText(anonymous ? (incognito ? "Incognito · anonymous" : "Anonymous")
+                : hasUserToken(account) ? "u/" + account : "u/" + account + " · not signed in");
+        }
+        if (signInBanner != null) {
+            boolean suggest = !anonymous && !hasUserToken(account);
+            signInBanner.setVisibility(suggest ? View.VISIBLE : View.GONE);
+            if (suggest) {
+                signInBanner.setText("Showing r/all anonymously. Tap to sign in as u/" + account
+                    + " for your account's r/all (one time per account).");
+            }
+        }
+        updateIncognitoState();
     }
 
     @Override
     protected void onDestroy() {
+        dismissLoginWebView();
         super.onDestroy();
         executor.shutdownNow();
+        imageExecutor.shutdownNow();
     }
+
+    // region Toolbar
+
+    private View buildToolbar() {
+        LinearLayout toolbar = new LinearLayout(this);
+        toolbar.setOrientation(LinearLayout.HORIZONTAL);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setBackgroundColor(C_BG);
+        toolbar.setPadding(dp(4), 0, dp(4), 0);
+
+        TextView back = makeIconButton("←");
+        back.setOnClickListener(v -> exitRAll());
+        toolbar.addView(back);
+
+        LinearLayout titleCol = new LinearLayout(this);
+        titleCol.setOrientation(LinearLayout.VERTICAL);
+        titleCol.setGravity(Gravity.CENTER_VERTICAL);
+        titleCol.setPadding(dp(4), 0, dp(4), 0);
+        titleCol.setOnClickListener(v -> {
+            if (listView != null) listView.smoothScrollToPosition(0);
+        });
+
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView allIcon = new ImageView(this);
+        GradientDrawable allBg = new GradientDrawable();
+        allBg.setShape(GradientDrawable.OVAL);
+        allBg.setColor(C_ACCENT);
+        allIcon.setBackground(allBg);
+        titleRow.addView(allIcon, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        TextView title = new TextView(this);
+        title.setText("r/all");
+        title.setTextColor(C_TEXT);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tLp.leftMargin = dp(8);
+        titleRow.addView(title, tLp);
+        titleCol.addView(titleRow);
+        accountLabel = new TextView(this);
+        accountLabel.setTextColor(C_TEXT_2);
+        accountLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        accountLabel.setSingleLine(true);
+        accountLabel.setEllipsize(TextUtils.TruncateAt.END);
+        accountLabel.setPadding(dp(30), 0, 0, 0);
+        titleCol.addView(accountLabel);
+
+        toolbar.addView(titleCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+
+        sortSubtitle = new TextView(this);
+        sortSubtitle.setTextColor(C_TEXT);
+        sortSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        sortSubtitle.setTypeface(Typeface.DEFAULT_BOLD);
+        sortSubtitle.setGravity(Gravity.CENTER);
+        sortSubtitle.setPadding(dp(12), 0, dp(12), 0);
+        sortSubtitle.setBackground(pill(C_PILL));
+        sortSubtitle.setOnClickListener(this::showSortMenu);
+        LinearLayout.LayoutParams sortLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(34));
+        sortLp.rightMargin = dp(4);
+        toolbar.addView(sortSubtitle, sortLp);
+
+        TextView refresh = makeIconButton("↻");
+        refresh.setOnClickListener(v -> {
+            listView.setSelection(0);
+            loadPage(true);
+        });
+        toolbar.addView(refresh);
+
+        incognitoButton = makeIconButton("🕶");
+        incognitoButton.setOnClickListener(v -> toggleIncognito());
+        toolbar.addView(incognitoButton);
+
+        TextView overflow = makeIconButton("⋮");
+        overflow.setOnClickListener(this::showOverflowMenu);
+        toolbar.addView(overflow);
+        return toolbar;
+    }
+
+    private TextView makeIconButton(String glyph) {
+        TextView b = new TextView(this);
+        b.setText(glyph);
+        b.setTextColor(C_TEXT);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        b.setGravity(Gravity.CENTER);
+        b.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(44)));
+        GradientDrawable ripple = new GradientDrawable();
+        ripple.setShape(GradientDrawable.OVAL);
+        ripple.setColor(Color.TRANSPARENT);
+        b.setBackground(ripple);
+        return b;
+    }
+
+    /** Kept for the login overlay close button. */
+    private Button makeToolbarButton(String label) {
+        Button btn = new Button(this);
+        btn.setText(label);
+        btn.setAllCaps(false);
+        btn.setTextColor(C_TEXT);
+        btn.setBackgroundColor(Color.TRANSPARENT);
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        btn.setMinWidth(dp(44));
+        btn.setMinimumWidth(dp(44));
+        return btn;
+    }
+
+    private void showSortMenu(View anchor) {
+        PopupMenu menu = new PopupMenu(this, anchor);
+        Menu m = menu.getMenu();
+        m.add(0, 1, 0, "Hot");
+        m.add(0, 2, 1, "New");
+        m.add(0, 3, 2, "Rising");
+        Menu top = m.addSubMenu(0, 4, 3, "Top");
+        String[] times = {"hour", "day", "week", "month", "year", "all"};
+        for (int i = 0; i < times.length; i++) {
+            top.add(1, 100 + i, i, RAllFormat.timeLabel(times[i]));
+        }
+        Menu controversial = m.addSubMenu(0, 5, 4, "Controversial");
+        for (int i = 0; i < times.length; i++) {
+            controversial.add(2, 200 + i, i, RAllFormat.timeLabel(times[i]));
+        }
+        menu.setOnMenuItemClickListener(item -> {
+            int id = item.getItemId();
+            if (id == 1) setSort("hot", time);
+            else if (id == 2) setSort("new", time);
+            else if (id == 3) setSort("rising", time);
+            else if (id >= 100 && id < 106) setSort("top", times[id - 100]);
+            else if (id >= 200 && id < 206) setSort("controversial", times[id - 200]);
+            else return false;
+            return true;
+        });
+        menu.show();
+    }
+
+    private void setSort(String newSort, String newTime) {
+        sort = newSort;
+        time = newTime;
+        getPrefs().edit().putString(KEY_SORT, sort).putString(KEY_TIME, time).apply();
+        updateSortLabel();
+        loadPage(true);
+        listView.setSelection(0);
+    }
+
+    private void showOverflowMenu(View anchor) {
+        PopupMenu menu = new PopupMenu(this, anchor);
+        Menu m = menu.getMenu();
+        m.add(0, 1, 0, "Return to r/all after posts").setCheckable(true)
+            .setChecked(RAllFeedHelper.isReturnToRAllEnabled());
+        m.add(0, 2, 1, compactView ? "Card view" : "Compact view");
+        m.add(0, 3, 2, IncognitoQuickToggleHelper.isIncognitoActive() ? "Exit Incognito" : "Go Incognito");
+        m.add(0, 4, 3, "Sign-in settings");
+        menu.setOnMenuItemClickListener(item -> {
+            switch (item.getItemId()) {
+                case 1: {
+                    boolean enable = !RAllFeedHelper.isReturnToRAllEnabled();
+                    RAllFeedHelper.setReturnToRAllEnabled(enable);
+                    Toast.makeText(this, enable
+                        ? "Closing a post returns to r/all"
+                        : "Closing a post returns to Reddit's home feed", Toast.LENGTH_SHORT).show();
+                    return true;
+                }
+                case 2:
+                    compactView = !compactView;
+                    getPrefs().edit().putBoolean(KEY_COMPACT, compactView).apply();
+                    adapter.notifyDataSetChanged();
+                    return true;
+                case 3:
+                    toggleIncognito();
+                    return true;
+                case 4:
+                    toggleSetupPanel();
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        menu.show();
+    }
+
+    private void updateSortLabel() {
+        if (sortSubtitle != null) sortSubtitle.setText(RAllFormat.sortLabel(sort, time) + "  ▾");
+    }
+
+    // endregion
+
+    // region Incognito
+
+    private void toggleIncognito() {
+        if (!IncognitoQuickToggleHelper.isQuickToggleReady()) {
+            Toast.makeText(this, "Open Reddit's home feed once, then try again — Incognito isn't ready yet.",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+        boolean wasIncognito = IncognitoQuickToggleHelper.isIncognitoActive();
+        boolean ok;
+        try {
+            ok = IncognitoQuickToggleHelper.triggerQuickToggle();
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllActivity", t);
+            ok = false;
+        }
+        if (!ok) {
+            Toast.makeText(this, "Couldn't switch Incognito from here. Use the toggle in Reddit's menu.",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+        Toast.makeText(this, wasIncognito ? "Leaving Incognito…" : "Going Incognito…", Toast.LENGTH_SHORT).show();
+        // The session switch is asynchronous; refresh the indicator once it settles.
+        mainHandler.postDelayed(this::refreshAccountContext, 800);
+        mainHandler.postDelayed(this::refreshAccountContext, 2500);
+    }
+
+    private void updateIncognitoState() {
+        if (incognitoButton == null) return;
+        boolean on;
+        try {
+            on = IncognitoQuickToggleHelper.isIncognitoActive();
+        } catch (Throwable t) {
+            on = false;
+        }
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(on ? Color.parseColor("#5B3E8C") : Color.TRANSPARENT);
+        incognitoButton.setBackground(bg);
+        incognitoButton.setAlpha(on ? 1f : 0.75f);
+        incognitoBanner.setVisibility(on ? View.VISIBLE : View.GONE);
+    }
+
+    // endregion
+
+    // region Sign-in (rifpatch login method)
 
     private LinearLayout buildSetupPanel() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(Color.parseColor("#1A1A1A"));
+        panel.setBackgroundColor(Color.parseColor("#161B1E"));
         panel.setPadding(dp(14), dp(12), dp(14), dp(12));
 
         TextView help = new TextView(this);
         help.setText(
-            "One-time r/all OAuth setup (works across all accounts & Incognito):\n"
-                + "1. Open reddit.com/prefs/apps -> Create an \"installed app\"\n"
-                + "2. Set redirect uri to: " + REDIRECT_URI + "\n"
-                + "3. Paste the Client ID (under \"installed app\") below and tap Sign in."
+            "r/all follows the Reddit account you're using: each account signs in once (same login method "
+                + "as rifpatch); Incognito and logged-out browsing load r/all anonymously.\n"
+                + "Advanced: leave the fields below empty to use the patch defaults, or enter your own "
+                + "installed-app Client ID and its redirect URI."
         );
         help.setTextColor(Color.parseColor("#CCCCCC"));
         help.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         panel.addView(help);
 
-        clientIdInput = new EditText(this);
-        clientIdInput.setHint("Paste Reddit Client ID");
-        clientIdInput.setHintTextColor(Color.parseColor("#777777"));
-        clientIdInput.setTextColor(Color.WHITE);
-        clientIdInput.setSingleLine(true);
+        clientIdInput = makeSetupInput("Client ID (default: " + RAllOAuth.getDefaultClientId() + ")");
         clientIdInput.setText(getPrefs().getString(KEY_CLIENT_ID, ""));
-        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        inputLp.topMargin = dp(8);
-        panel.addView(clientIdInput, inputLp);
+        panel.addView(clientIdInput, setupInputParams());
+
+        redirectUriInput = makeSetupInput("Redirect URI (default: " + RAllOAuth.getDefaultRedirectUri() + ")");
+        redirectUriInput.setText(getPrefs().getString(KEY_REDIRECT_URI, ""));
+        panel.addView(redirectUriInput, setupInputParams());
 
         LinearLayout btnRow = new LinearLayout(this);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -271,29 +700,60 @@ public final class RAllActivity extends Activity {
         signInBtn.setOnClickListener(v -> startOAuthLogin());
         btnRow.addView(signInBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        Button clearBtn = new Button(this);
-        clearBtn.setText("Clear");
-        clearBtn.setAllCaps(false);
-        clearBtn.setTextColor(Color.parseColor("#CCCCCC"));
-        clearBtn.setBackgroundColor(Color.parseColor("#333333"));
-        clearBtn.setOnClickListener(v -> {
-            getPrefs().edit()
-                .remove(KEY_ACCESS_TOKEN)
-                .remove(KEY_REFRESH_TOKEN)
-                .remove(KEY_EXPIRES_AT)
-                .apply();
-            posts.clear();
-            adapter.notifyDataSetChanged();
-            Toast.makeText(this, "Cleared r/all OAuth token", Toast.LENGTH_SHORT).show();
+        Button signOutBtn = new Button(this);
+        signOutBtn.setText("Sign out");
+        signOutBtn.setAllCaps(false);
+        signOutBtn.setTextColor(Color.parseColor("#CCCCCC"));
+        signOutBtn.setBackgroundColor(Color.parseColor("#333333"));
+        signOutBtn.setOnClickListener(v -> {
+            if (ANON.equals(account)) {
+                Toast.makeText(this, "Not signed in — r/all is anonymous", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            clearTokens(account);
+            clearLoginCookies();
+            Toast.makeText(this, "Signed u/" + account + " out of r/all", Toast.LENGTH_SHORT).show();
+            updateAccountUi();
+            loadPage(true);
         });
-        LinearLayout.LayoutParams clearLp = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams signOutLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
-        clearLp.leftMargin = dp(8);
-        btnRow.addView(clearBtn, clearLp);
+        signOutLp.leftMargin = dp(8);
+        btnRow.addView(signOutBtn, signOutLp);
+
+        Button defaultsBtn = new Button(this);
+        defaultsBtn.setText("Use defaults");
+        defaultsBtn.setAllCaps(false);
+        defaultsBtn.setTextColor(Color.parseColor("#CCCCCC"));
+        defaultsBtn.setBackgroundColor(Color.parseColor("#333333"));
+        defaultsBtn.setOnClickListener(v -> resetToDefaults());
+        LinearLayout.LayoutParams defaultsLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        defaultsLp.leftMargin = dp(8);
+        btnRow.addView(defaultsBtn, defaultsLp);
 
         panel.addView(btnRow, rowLp);
         return panel;
+    }
+
+    private EditText makeSetupInput(String hint) {
+        EditText input = new EditText(this);
+        input.setHint(hint);
+        input.setHintTextColor(Color.parseColor("#777777"));
+        input.setTextColor(Color.WHITE);
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        input.setSingleLine(true);
+        return input;
+    }
+
+    private LinearLayout.LayoutParams setupInputParams() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        lp.topMargin = dp(8);
+        return lp;
     }
 
     private void toggleSetupPanel() {
@@ -304,123 +764,399 @@ public final class RAllActivity extends Activity {
         return getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
     }
 
-    private boolean hasOAuthToken() {
+    /**
+     * Before the rifpatch login port, a user-supplied client ID always used {@link RAllOAuth#LEGACY_REDIRECT_URI}.
+     * If that legacy setup produced working tokens, keep it (pin the legacy redirect URI). Otherwise it never
+     * worked, so drop it and fall back to the rifpatch defaults.
+     */
+    private void migrateLegacyPrefs() {
         SharedPreferences prefs = getPrefs();
-        String clientId = prefs.getString(KEY_CLIENT_ID, null);
-        String refresh = prefs.getString(KEY_REFRESH_TOKEN, null);
-        String access = prefs.getString(KEY_ACCESS_TOKEN, null);
-        return !TextUtils.isEmpty(clientId) && (!TextUtils.isEmpty(refresh) || !TextUtils.isEmpty(access));
+        if (prefs.getBoolean(KEY_MIGRATED_V3, false)) return;
+        SharedPreferences.Editor ed = prefs.edit().putBoolean(KEY_MIGRATED_V3, true);
+        String legacyClientId = prefs.getString(KEY_CLIENT_ID, "");
+        String savedRedirect = prefs.getString(KEY_REDIRECT_URI, "");
+        boolean legacyRedirect = TextUtils.isEmpty(savedRedirect)
+            || RAllOAuth.LEGACY_REDIRECT_URI.equals(savedRedirect.trim());
+        if (!TextUtils.isEmpty(legacyClientId) && legacyRedirect) {
+            if (hasLegacyToken()) {
+                ed.putString(KEY_REDIRECT_URI, RAllOAuth.LEGACY_REDIRECT_URI);
+            } else {
+                ed.remove(KEY_CLIENT_ID).remove(KEY_REDIRECT_URI);
+            }
+        }
+        ed.apply();
+    }
+
+    private void resetToDefaults() {
+        getPrefs().edit().remove(KEY_CLIENT_ID).remove(KEY_REDIRECT_URI).apply();
+        clearAllTokens();
+        clientIdInput.setText("");
+        redirectUriInput.setText("");
+        Toast.makeText(this, "Using default r/all login settings", Toast.LENGTH_SHORT).show();
+        updateAccountUi();
+        loadPage(true);
+    }
+
+    private String clientId() {
+        return RAllOAuth.orDefault(getPrefs().getString(KEY_CLIENT_ID, ""), RAllOAuth.getDefaultClientId());
+    }
+
+    private String redirectUri() {
+        return RAllOAuth.orDefault(getPrefs().getString(KEY_REDIRECT_URI, ""), RAllOAuth.getDefaultRedirectUri());
+    }
+
+    private String userAgent() {
+        return RAllOAuth.getDefaultUserAgent();
+    }
+
+    /** Per-account preference key, e.g. {@code refresh_token|someuser}. */
+    private static String acctKey(String base, String acct) {
+        return base + "|" + acct.toLowerCase(java.util.Locale.US);
+    }
+
+    private boolean hasLegacyToken() {
+        SharedPreferences prefs = getPrefs();
+        return !TextUtils.isEmpty(prefs.getString(KEY_REFRESH_TOKEN, null))
+            || !TextUtils.isEmpty(prefs.getString(KEY_ACCESS_TOKEN, null));
+    }
+
+    /** Tokens saved before per-account support belong to whichever account was active; adopt them once. */
+    private void migrateLegacyTokensTo(String acct) {
+        SharedPreferences prefs = getPrefs();
+        if (!hasLegacyToken()) return;
+        SharedPreferences.Editor ed = prefs.edit();
+        if (!hasUserToken(acct)) {
+            ed.putString(acctKey(KEY_ACCESS_TOKEN, acct), prefs.getString(KEY_ACCESS_TOKEN, ""))
+                .putString(acctKey(KEY_REFRESH_TOKEN, acct), prefs.getString(KEY_REFRESH_TOKEN, ""))
+                .putLong(acctKey(KEY_EXPIRES_AT, acct), prefs.getLong(KEY_EXPIRES_AT, 0L))
+                .putString(acctKey(KEY_TOKEN_CLIENT_ID, acct), prefs.getString(KEY_TOKEN_CLIENT_ID, ""));
+        }
+        ed.remove(KEY_ACCESS_TOKEN).remove(KEY_REFRESH_TOKEN).remove(KEY_EXPIRES_AT).remove(KEY_TOKEN_CLIENT_ID)
+            .apply();
+    }
+
+    private boolean hasUserToken(String acct) {
+        if (acct == null || ANON.equals(acct)) return false;
+        SharedPreferences prefs = getPrefs();
+        return !TextUtils.isEmpty(prefs.getString(acctKey(KEY_REFRESH_TOKEN, acct), null))
+            || !TextUtils.isEmpty(prefs.getString(acctKey(KEY_ACCESS_TOKEN, acct), null));
+    }
+
+    /** The identity whose token loads the feed: the account if it signed in to r/all, otherwise anonymous. */
+    private String feedAccount() {
+        return hasUserToken(account) ? account : ANON;
+    }
+
+    private void clearTokens(String acct) {
+        SharedPreferences.Editor ed = getPrefs().edit();
+        for (String k : TOKEN_KEYS) ed.remove(acctKey(k, acct));
+        ed.apply();
+    }
+
+    private void clearAllTokens() {
+        SharedPreferences prefs = getPrefs();
+        SharedPreferences.Editor ed = prefs.edit();
+        for (String key : prefs.getAll().keySet()) {
+            for (String k : TOKEN_KEYS) {
+                if (key.equals(k) || key.startsWith(k + "|")) ed.remove(key);
+            }
+        }
+        ed.apply();
+    }
+
+    private String anonymousDeviceId() {
+        SharedPreferences prefs = getPrefs();
+        String id = prefs.getString(KEY_DEVICE_ID, null);
+        if (TextUtils.isEmpty(id)) {
+            id = UUID.randomUUID().toString().replace("-", "").substring(0, 30);
+            prefs.edit().putString(KEY_DEVICE_ID, id).apply();
+        }
+        return id;
+    }
+
+    private static void clearLoginCookies() {
+        try {
+            CookieManager cm = CookieManager.getInstance();
+            cm.removeAllCookies(null);
+            cm.flush();
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllActivity", t);
+        }
     }
 
     private void startOAuthLogin() {
-        String clientId = clientIdInput.getText() == null ? "" : clientIdInput.getText().toString().trim();
-        if (clientId.isEmpty()) {
-            Toast.makeText(this, "Please enter your Reddit Client ID first", Toast.LENGTH_SHORT).show();
+        if (ANON.equals(account)) {
+            Toast.makeText(this, "You're in Incognito / logged out — r/all is shown anonymously. "
+                + "Switch to an account to sign in.", Toast.LENGTH_LONG).show();
             return;
         }
+        String typedClientId = textOf(clientIdInput);
+        String typedRedirect = textOf(redirectUriInput);
+        if (!typedClientId.isEmpty() && !RAllOAuth.isValidClientId(typedClientId)) {
+            Toast.makeText(this, "That Client ID doesn't look valid", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String previousClientId = clientId();
         String state = UUID.randomUUID().toString();
         getPrefs().edit()
-            .putString(KEY_CLIENT_ID, clientId)
+            .putString(KEY_PENDING_ACCOUNT, account)
+            .putString(KEY_CLIENT_ID, typedClientId)
+            .putString(KEY_REDIRECT_URI, typedRedirect)
             .putString(KEY_OAUTH_STATE, state)
             .apply();
-
-        String authUrl = "https://www.reddit.com/api/v1/authorize.compact"
-            + "?client_id=" + urlEncode(clientId)
-            + "&response_type=code"
-            + "&state=" + urlEncode(state)
-            + "&redirect_uri=" + urlEncode(REDIRECT_URI)
-            + "&duration=permanent"
-            + "&scope=read";
+        if (!previousClientId.equals(clientId())) {
+            // Tokens are bound to the client that issued them.
+            clearAllTokens();
+        }
+        final String authUrl = RAllOAuth.buildAuthorizeUrl(clientId(), redirectUri(), state);
+        // Start from a clean web session so the login form is shown for the intended account
+        // instead of silently authorizing whichever account the WebView last used.
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)));
+            CookieManager.getInstance().removeAllCookies(done -> {
+                if (!isFinishing() && !isDestroyed()) showLoginWebView(authUrl);
+            });
         } catch (Throwable t) {
-            CrashLogHelper.logException("RAllActivity", t);
-            Toast.makeText(this, "Could not open browser for sign-in", Toast.LENGTH_SHORT).show();
+            showLoginWebView(authUrl);
         }
     }
 
-    private boolean handleOAuthRedirect(Intent intent) {
-        if (intent == null || intent.getData() == null) return false;
-        Uri data = intent.getData();
-        if (!"redditpatch".equals(data.getScheme()) || !"oauth".equals(data.getHost())) {
-            return false;
+    private static String textOf(EditText input) {
+        return input == null || input.getText() == null ? "" : input.getText().toString().trim();
+    }
+
+    /** In-app login WebView, configured like rifpatch's ModifyWebViewPatch. */
+    @SuppressLint("SetJavaScriptEnabled")
+    private void showLoginWebView(String authUrl) {
+        dismissLoginWebView();
+        redirectHandled = false;
+        try {
+            WebView webView = new WebView(this);
+            WebSettings ws = webView.getSettings();
+            ws.setJavaScriptEnabled(true);
+            ws.setDomStorageEnabled(true);
+            ws.setUserAgentString(RAllOAuth.WEBVIEW_USER_AGENT);
+            CookieManager.getInstance().setAcceptCookie(true);
+            webView.setBackgroundColor(Color.BLACK);
+            webView.setWebViewClient(new WebViewClient() {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                    return interceptRedirect(request.getUrl().toString());
+                }
+
+                @Override
+                public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                    if (interceptRedirect(url)) {
+                        view.stopLoading();
+                    }
+                }
+
+                @Override
+                public void onPageFinished(WebView view, String url) {
+                    if (url != null && (url.contains("reddit.com/login") || url.contains("reddit.com/api/v1/authorize"))) {
+                        view.evaluateJavascript(RAllOAuth.DISMISS_CONSENT_JS, null);
+                        view.evaluateJavascript(RAllOAuth.FORCE_ALLOW_JS, null);
+                    }
+                }
+            });
+
+            LinearLayout overlay = new LinearLayout(this);
+            overlay.setOrientation(LinearLayout.VERTICAL);
+            overlay.setBackgroundColor(Color.BLACK);
+            overlay.setClickable(true);
+
+            LinearLayout bar = new LinearLayout(this);
+            bar.setOrientation(LinearLayout.HORIZONTAL);
+            bar.setGravity(Gravity.CENTER_VERTICAL);
+            bar.setBackgroundColor(Color.parseColor("#141414"));
+            bar.setPadding(dp(8), dp(6), dp(8), dp(6));
+            Button close = makeToolbarButton("✕");
+            close.setOnClickListener(v -> {
+                dismissLoginWebView();
+                statusView.setText("Sign-in cancelled. Use ⋮ → Sign-in settings to try again.");
+                statusView.setVisibility(View.VISIBLE);
+            });
+            bar.addView(close);
+            TextView label = new TextView(this);
+            label.setText("Sign in as u/" + account + " for r/all\nclient " + clientId() + " · " + redirectUri());
+            label.setTextColor(Color.WHITE);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            );
+            labelLp.leftMargin = dp(8);
+            bar.addView(label, labelLp);
+            overlay.addView(bar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ));
+            overlay.addView(webView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            ));
+
+            contentFrame.addView(overlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+            ));
+            loginOverlay = overlay;
+            loginWebView = webView;
+            webView.loadUrl(authUrl);
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllActivity", t);
+            dismissLoginWebView();
+            Toast.makeText(this, "Could not open the Reddit sign-in page", Toast.LENGTH_SHORT).show();
         }
-        String error = data.getQueryParameter("error");
+    }
+
+    private void dismissLoginWebView() {
+        if (loginOverlay != null) {
+            contentFrame.removeView(loginOverlay);
+            loginOverlay = null;
+        }
+        if (loginWebView != null) {
+            try {
+                loginWebView.stopLoading();
+                loginWebView.destroy();
+            } catch (Throwable ignored) {
+            }
+            loginWebView = null;
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (loginWebView != null) {
+            if (loginWebView.canGoBack()) {
+                loginWebView.goBack();
+            } else {
+                dismissLoginWebView();
+            }
+            return;
+        }
+        exitRAll();
+    }
+
+    /** Returns true (and consumes the navigation) when the WebView hits the OAuth redirect URI. */
+    private boolean interceptRedirect(String url) {
+        if (!RAllOAuth.isRedirect(url, redirectUri())) return false;
+        if (redirectHandled) return true;
+        redirectHandled = true;
+        mainHandler.post(() -> {
+            dismissLoginWebView();
+            handleRedirect(RAllOAuth.parseRedirectParams(url));
+        });
+        return true;
+    }
+
+    private void handleRedirect(Map<String, String> params) {
+        String error = params.get("error");
         if (!TextUtils.isEmpty(error)) {
-            statusView.setText("OAuth sign-in cancelled/failed: " + error);
+            statusView.setText("Reddit sign-in cancelled/failed: " + error);
             statusView.setVisibility(View.VISIBLE);
             setupPanel.setVisibility(View.VISIBLE);
-            return true;
+            return;
         }
-        String code = data.getQueryParameter("code");
-        String state = data.getQueryParameter("state");
+        String code = params.get("code");
+        String state = params.get("state");
         String expectedState = getPrefs().getString(KEY_OAUTH_STATE, null);
-        String clientId = getPrefs().getString(KEY_CLIENT_ID, null);
-        if (TextUtils.isEmpty(code) || TextUtils.isEmpty(clientId)) {
-            return false;
-        }
-        if (!TextUtils.isEmpty(expectedState) && !expectedState.equals(state)) {
-            statusView.setText("OAuth state mismatch. Please try signing in again.");
+        if (TextUtils.isEmpty(code)) {
+            statusView.setText("Reddit sign-in returned no authorization code.");
             statusView.setVisibility(View.VISIBLE);
-            return true;
+            return;
         }
+        if (TextUtils.isEmpty(expectedState) || !expectedState.equals(state)) {
+            statusView.setText("Sign-in state mismatch. Please try again.");
+            statusView.setVisibility(View.VISIBLE);
+            return;
+        }
+        getPrefs().edit().remove(KEY_OAUTH_STATE).apply();
 
-        statusView.setText("Completing Reddit OAuth sign-in...");
+        final String clientId = clientId();
+        final String redirectUri = redirectUri();
+        statusView.setText("Completing Reddit sign-in...");
         statusView.setVisibility(View.VISIBLE);
         executor.execute(() -> {
             try {
-                exchangeCodeForToken(clientId, code);
+                JSONObject tokenJson = postTokenRequest(clientId,
+                    RAllOAuth.buildCodeExchangeBody(code, redirectUri));
+                String intended = getPrefs().getString(KEY_PENDING_ACCOUNT, account);
+                String signedInAs = fetchUsername(tokenJson.optString("access_token", ""));
+                String owner = TextUtils.isEmpty(signedInAs) ? intended : signedInAs;
+                saveTokenResponse(owner, clientId, tokenJson);
+                getPrefs().edit().remove(KEY_PENDING_ACCOUNT).apply();
                 mainHandler.post(() -> {
                     setupPanel.setVisibility(View.GONE);
-                    Toast.makeText(this, "Signed in for r/all", Toast.LENGTH_SHORT).show();
+                    if (!owner.equalsIgnoreCase(account)) {
+                        Toast.makeText(this, "Signed in as u/" + owner + ", but Reddit is using u/" + account
+                            + ". Saved for u/" + owner + " — sign in again with u/" + account + ".",
+                            Toast.LENGTH_LONG).show();
+                    } else {
+                        Toast.makeText(this, "r/all signed in as u/" + owner, Toast.LENGTH_SHORT).show();
+                    }
+                    updateAccountUi();
                     loadPage(true);
                 });
             } catch (Throwable t) {
                 CrashLogHelper.logException("RAllActivity", t);
                 mainHandler.post(() -> {
-                    statusView.setText("OAuth token exchange failed: " + t.getMessage());
+                    statusView.setText("Reddit sign-in failed: " + t.getMessage());
                     statusView.setVisibility(View.VISIBLE);
                     setupPanel.setVisibility(View.VISIBLE);
                 });
             }
         });
-        return true;
     }
 
-    private void exchangeCodeForToken(String clientId, String code) throws Exception {
-        String body = "grant_type=authorization_code"
-            + "&code=" + urlEncode(code)
-            + "&redirect_uri=" + urlEncode(REDIRECT_URI);
-        JSONObject tokenJson = postTokenRequest(clientId, body);
-        saveTokenResponse(tokenJson);
-    }
-
-    private String getValidAccessToken() throws Exception {
+    private String getValidAccessToken(String acct) throws Exception {
         SharedPreferences prefs = getPrefs();
-        String clientId = prefs.getString(KEY_CLIENT_ID, null);
-        String access = prefs.getString(KEY_ACCESS_TOKEN, null);
-        String refresh = prefs.getString(KEY_REFRESH_TOKEN, null);
-        long expiresAt = prefs.getLong(KEY_EXPIRES_AT, 0L);
+        String access = prefs.getString(acctKey(KEY_ACCESS_TOKEN, acct), null);
+        String refresh = prefs.getString(acctKey(KEY_REFRESH_TOKEN, acct), null);
+        long expiresAt = prefs.getLong(acctKey(KEY_EXPIRES_AT, acct), 0L);
+        // Refresh with the client that issued the token (legacy tokens: the saved client ID).
+        String tokenClientId = RAllOAuth.orDefault(prefs.getString(acctKey(KEY_TOKEN_CLIENT_ID, acct), ""), clientId());
 
-        if (TextUtils.isEmpty(clientId)) {
-            throw new IllegalStateException("Tap ⚙ to configure your Reddit Client ID");
-        }
         if (!TextUtils.isEmpty(access) && System.currentTimeMillis() < expiresAt - 60_000L) {
             return access;
         }
-        if (TextUtils.isEmpty(refresh)) {
-            throw new IllegalStateException("Tap ⚙ to sign in with Reddit");
+        if (ANON.equals(acct)) {
+            // Userless "installed client" token: not tied to any Reddit account (Incognito-safe).
+            JSONObject tokenJson = postTokenRequest(clientId(),
+                RAllOAuth.buildInstalledClientBody(anonymousDeviceId()));
+            saveTokenResponse(ANON, clientId(), tokenJson);
+            return tokenJson.optString("access_token", "");
         }
-        String body = "grant_type=refresh_token&refresh_token=" + urlEncode(refresh);
-        JSONObject tokenJson = postTokenRequest(clientId, body);
-        saveTokenResponse(tokenJson);
-        return getPrefs().getString(KEY_ACCESS_TOKEN, null);
+        if (TextUtils.isEmpty(refresh)) {
+            clearTokens(acct);
+            throw new IllegalStateException("r/all sign-in for u/" + acct + " expired");
+        }
+        JSONObject tokenJson;
+        try {
+            tokenJson = postTokenRequest(tokenClientId, RAllOAuth.buildRefreshBody(refresh));
+        } catch (IllegalStateException e) {
+            String msg = String.valueOf(e.getMessage());
+            if (msg.startsWith("HTTP 400") || msg.startsWith("HTTP 401") || msg.contains("invalid_grant")) {
+                clearTokens(acct); // Revoked: fall back to anonymous until the user signs in again.
+            }
+            throw e;
+        }
+        saveTokenResponse(acct, tokenClientId, tokenJson);
+        return tokenJson.optString("access_token", "");
+    }
+
+    /** Returns the username a token belongs to (needs the identity scope), or null. */
+    private String fetchUsername(String accessToken) {
+        try {
+            JSONObject me = new JSONObject(fetchAuthorizedJson("https://oauth.reddit.com/api/v1/me",
+                accessToken, userAgent()));
+            String name = me.optString("name", "");
+            return name.isEmpty() ? null : name;
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllActivity", t);
+            return null;
+        }
     }
 
     private JSONObject postTokenRequest(String clientId, String formBody) throws Exception {
         HttpURLConnection conn = null;
         try {
-            URL url = new URL("https://www.reddit.com/api/v1/access_token");
+            URL url = new URL(RAllOAuth.ACCESS_TOKEN_URL);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
             conn.setDoOutput(true);
@@ -430,7 +1166,7 @@ public final class RAllActivity extends Activity {
                 (clientId + ":").getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP
             );
             conn.setRequestProperty("Authorization", "Basic " + basic);
-            conn.setRequestProperty("User-Agent", USER_AGENT);
+            conn.setRequestProperty("User-Agent", userAgent());
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
             byte[] bytes = formBody.getBytes(StandardCharsets.UTF_8);
             try (OutputStream os = conn.getOutputStream()) {
@@ -441,105 +1177,105 @@ public final class RAllActivity extends Activity {
             if (code < 200 || code >= 300) {
                 throw new IllegalStateException("HTTP " + code + ": " + resp);
             }
-            return new JSONObject(resp);
+            JSONObject json = new JSONObject(resp);
+            if (json.has("error")) {
+                throw new IllegalStateException("token error: " + json.optString("error"));
+            }
+            return json;
         } finally {
             if (conn != null) conn.disconnect();
         }
     }
 
-    private void saveTokenResponse(JSONObject json) {
+    private void saveTokenResponse(String acct, String clientId, JSONObject json) {
         String access = json.optString("access_token", "");
         String refresh = json.optString("refresh_token", "");
         long expiresIn = json.optLong("expires_in", 3600L);
         SharedPreferences.Editor ed = getPrefs().edit()
-            .putString(KEY_ACCESS_TOKEN, access)
-            .putLong(KEY_EXPIRES_AT, System.currentTimeMillis() + expiresIn * 1000L);
+            .putString(acctKey(KEY_ACCESS_TOKEN, acct), access)
+            .putString(acctKey(KEY_TOKEN_CLIENT_ID, acct), clientId)
+            .putLong(acctKey(KEY_EXPIRES_AT, acct), System.currentTimeMillis() + expiresIn * 1000L);
         if (!refresh.isEmpty()) {
-            ed.putString(KEY_REFRESH_TOKEN, refresh);
+            ed.putString(acctKey(KEY_REFRESH_TOKEN, acct), refresh);
         }
-        ed.apply();
+        ed.commit();
     }
 
-    private Button makeToolbarButton(String label) {
-        Button btn = new Button(this);
-        btn.setText(label);
-        btn.setAllCaps(false);
-        btn.setTextColor(Color.parseColor("#E8E8E8"));
-        btn.setBackgroundColor(Color.TRANSPARENT);
-        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        btn.setMinWidth(dp(40));
-        btn.setMinimumWidth(dp(40));
-        return btn;
-    }
+    // endregion
 
-    private void updateSortLabel() {
-        String s = SORTS[sortIndex];
-        String cap = s.substring(0, 1).toUpperCase(Locale.US) + s.substring(1);
-        sortButton.setText(cap + " ▾");
-    }
+    // region Feed loading
 
     private void loadPage(boolean reset) {
-        if (loading) return;
-        if (!hasOAuthToken()) {
-            setupPanel.setVisibility(View.VISIBLE);
-            statusView.setText("Tap Sign in with Reddit above to load r/all.");
-            statusView.setVisibility(View.VISIBLE);
-            return;
-        }
+        if (loading && !reset) return;
         loading = true;
+        loadFailed = false;
+        final int generation = ++loadGeneration;
         if (reset) {
             afterToken = null;
-            statusView.setText("Loading r/all (" + SORTS[sortIndex] + ")...");
-            statusView.setVisibility(View.VISIBLE);
-        } else {
-            loadMoreButton.setText("Loading...");
+            statusView.setVisibility(View.GONE);
+            if (posts.isEmpty()) {
+                statusView.setText("Loading r/all…");
+                statusView.setVisibility(View.VISIBLE);
+            }
         }
+        footerView.setText("Loading…");
 
-        final String sort = SORTS[sortIndex];
+        final String feedAcct = feedAccount();
+        final String s = sort;
+        final String t = time;
         final String after = reset ? null : afterToken;
 
         executor.execute(() -> {
             try {
-                String token = getValidAccessToken();
-                String url = buildFeedUrl("https://oauth.reddit.com", sort, after);
-                String json = fetchAuthorizedJson(url, token);
+                String token = getValidAccessToken(feedAcct);
+                String url = RAllFormat.buildFeedUrl("https://oauth.reddit.com", s, t, after);
+                String json = fetchAuthorizedJson(url, token, userAgent());
                 PageResult result = parseListingJson(json);
                 mainHandler.post(() -> {
+                    if (generation != loadGeneration) return;
                     loading = false;
                     if (reset) {
                         posts.clear();
+                        revealed.clear();
                     }
                     posts.addAll(result.items);
                     afterToken = result.after;
                     adapter.notifyDataSetChanged();
                     statusView.setVisibility(posts.isEmpty() ? View.VISIBLE : View.GONE);
-                    if (posts.isEmpty()) {
-                        statusView.setText("No posts returned.");
-                    }
-                    loadMoreButton.setText(afterToken != null ? "Load more" : "End of feed");
-                    loadMoreButton.setEnabled(afterToken != null);
+                    if (posts.isEmpty()) statusView.setText("No posts returned.");
+                    footerView.setText(afterToken != null ? "Loading…" : "You've reached the end");
                 });
-            } catch (Throwable t) {
-                CrashLogHelper.logException("RAllActivity", t);
+            } catch (Throwable e) {
+                CrashLogHelper.logException("RAllActivity", e);
                 mainHandler.post(() -> {
+                    if (generation != loadGeneration) return;
                     loading = false;
-                    statusView.setText("Failed to load r/all: " + t.getMessage());
-                    statusView.setVisibility(View.VISIBLE);
-                    loadMoreButton.setText("Retry");
-                    loadMoreButton.setEnabled(true);
+                    if (!ANON.equals(feedAcct) && !hasUserToken(feedAcct)) {
+                        // The account's r/all sign-in was revoked/expired: show anonymous r/all instead.
+                        updateAccountUi();
+                        loadPage(reset);
+                        return;
+                    }
+                    loadFailed = true;
+                    if (posts.isEmpty()) {
+                        statusView.setText("Failed to load r/all: " + e.getMessage());
+                        statusView.setVisibility(View.VISIBLE);
+                    }
+                    footerView.setText("Couldn't load posts. Tap to retry.");
                 });
             }
         });
     }
 
+    private int loadGeneration = 0;
+
     private void openPost(PostItem item) {
         if (item == null || TextUtils.isEmpty(item.permalink)) return;
         try {
-            String url = item.permalink.startsWith("http")
-                ? item.permalink
-                : "https://www.reddit.com" + item.permalink;
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(absolutePermalink(item)));
             intent.setPackage(getPackageName());
+            saveToCache();
+            RAllFeedHelper.markOpeningFromRAll();
             startActivity(intent);
         } catch (Throwable t) {
             CrashLogHelper.logException("RAllActivity", t);
@@ -547,13 +1283,37 @@ public final class RAllActivity extends Activity {
         }
     }
 
-    public static String buildFeedUrl(String baseUrl, String sort, String after) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(baseUrl).append("/r/all/").append(sort).append(".json?raw_json=1&limit=25");
-        if (after != null && !after.isEmpty()) {
-            sb.append("&after=").append(after);
+    private void openSubreddit(PostItem item) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://www.reddit.com/r/" + item.subreddit + "/"));
+            intent.setPackage(getPackageName());
+            saveToCache();
+            RAllFeedHelper.markOpeningFromRAll();
+            startActivity(intent);
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllActivity", t);
         }
-        return sb.toString();
+    }
+
+    private void sharePost(PostItem item) {
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_SUBJECT, item.title);
+            send.putExtra(Intent.EXTRA_TEXT, absolutePermalink(item));
+            startActivity(Intent.createChooser(send, "Share post"));
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllActivity", t);
+        }
+    }
+
+    private static String absolutePermalink(PostItem item) {
+        return item.permalink.startsWith("http") ? item.permalink : "https://www.reddit.com" + item.permalink;
+    }
+
+    public static String buildFeedUrl(String baseUrl, String sort, String after) {
+        return RAllFormat.buildFeedUrl(baseUrl, sort, null, after);
     }
 
     public static PageResult parseListingJson(String jsonText) throws Exception {
@@ -562,38 +1322,97 @@ public final class RAllActivity extends Activity {
         List<PostItem> items = new ArrayList<>();
         String after = null;
         if (data != null) {
-            if (!data.isNull("after")) {
-                after = data.optString("after", null);
-            }
+            if (!data.isNull("after")) after = data.optString("after", null);
             JSONArray children = data.optJSONArray("children");
             if (children != null) {
                 for (int i = 0; i < children.length(); i++) {
                     JSONObject child = children.optJSONObject(i);
-                    if (child == null) continue;
-                    JSONObject post = child.optJSONObject("data");
+                    JSONObject post = child == null ? null : child.optJSONObject("data");
                     if (post == null) continue;
-                    String title = post.optString("title", "");
-                    String sub = post.optString("subreddit", "");
-                    String domain = post.optString("domain", "");
-                    String permalink = post.optString("permalink", "");
-                    int score = post.optInt("score", 0);
-                    int comments = post.optInt("num_comments", 0);
-                    boolean over18 = post.optBoolean("over_18", false);
-                    items.add(new PostItem(title, sub, domain, permalink, score, comments, over18));
+                    items.add(parsePost(post));
                 }
             }
         }
         return new PageResult(items, after);
     }
 
-    public static String formatScore(int score) {
-        if (score >= 10000) {
-            return String.format(Locale.US, "%.1fk", score / 1000.0);
+    private static PostItem parsePost(JSONObject post) {
+        PostItem p = new PostItem();
+        p.id = post.optString("name", post.optString("id", ""));
+        p.title = post.optString("title", "");
+        p.subreddit = post.optString("subreddit", "");
+        p.author = post.optString("author", "");
+        p.domain = post.optString("domain", "");
+        p.permalink = post.optString("permalink", "");
+        p.url = post.optString("url", "");
+        p.selftext = post.optString("selftext", "");
+        p.flair = post.isNull("link_flair_text") ? "" : post.optString("link_flair_text", "");
+        p.createdUtc = (long) post.optDouble("created_utc", 0);
+        p.score = post.optInt("score", 0);
+        p.numComments = post.optInt("num_comments", 0);
+        p.over18 = post.optBoolean("over_18", false);
+        p.spoiler = post.optBoolean("spoiler", false);
+        p.isSelf = post.optBoolean("is_self", false);
+        p.isVideo = post.optBoolean("is_video", false);
+        p.isGallery = post.optBoolean("is_gallery", false);
+
+        JSONObject sr = post.optJSONObject("sr_detail");
+        if (sr != null) {
+            String icon = RAllFormat.cleanUrl(sr.optString("community_icon", ""));
+            if (icon == null) icon = RAllFormat.cleanUrl(sr.optString("icon_img", ""));
+            p.subredditIcon = icon;
+            p.subredditColor = parseColor(sr.optString("primary_color", ""),
+                parseColor(sr.optString("key_color", ""), 0));
         }
-        return String.valueOf(score);
+
+        JSONObject preview = post.optJSONObject("preview");
+        JSONArray images = preview == null ? null : preview.optJSONArray("images");
+        JSONObject image = images == null ? null : images.optJSONObject(0);
+        if (image != null) {
+            JSONObject best = image.optJSONObject("source");
+            JSONArray res = image.optJSONArray("resolutions");
+            if (res != null) {
+                // Pick the smallest resolution that is at least ~1080px wide (or the largest available).
+                JSONObject pick = null;
+                for (int i = 0; i < res.length(); i++) {
+                    JSONObject r = res.optJSONObject(i);
+                    if (r == null) continue;
+                    pick = r;
+                    if (r.optInt("width", 0) >= 960) break;
+                }
+                if (pick != null && (best == null || pick.optInt("width", 0) >= 640)) best = pick;
+            }
+            if (best != null) {
+                p.previewUrl = RAllFormat.cleanUrl(best.optString("url", ""));
+                p.previewW = best.optInt("width", 0);
+                p.previewH = best.optInt("height", 0);
+            }
+        }
+        if (p.previewUrl == null && p.isGallery) {
+            JSONObject meta = post.optJSONObject("media_metadata");
+            if (meta != null && meta.keys().hasNext()) {
+                JSONObject first = meta.optJSONObject(meta.keys().next());
+                JSONObject s = first == null ? null : first.optJSONObject("s");
+                if (s != null) {
+                    p.previewUrl = RAllFormat.cleanUrl(s.optString("u", s.optString("gif", "")));
+                    p.previewW = s.optInt("x", 0);
+                    p.previewH = s.optInt("y", 0);
+                }
+            }
+        }
+        p.thumbnailUrl = RAllFormat.cleanUrl(post.optString("thumbnail", ""));
+        return p;
     }
 
-    private static String fetchAuthorizedJson(String urlStr, String bearerToken) throws Exception {
+    private static int parseColor(String hex, int fallback) {
+        try {
+            return TextUtils.isEmpty(hex) ? fallback : Color.parseColor(hex);
+        } catch (Throwable t) {
+            return fallback;
+        }
+    }
+
+    private static String fetchAuthorizedJson(String urlStr, String bearerToken, String userAgent) throws Exception {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(urlStr);
@@ -601,7 +1420,7 @@ public final class RAllActivity extends Activity {
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(10000);
-            conn.setRequestProperty("User-Agent", USER_AGENT);
+            conn.setRequestProperty("User-Agent", userAgent);
             conn.setRequestProperty("Accept", "application/json");
             conn.setRequestProperty("Authorization", "Bearer " + bearerToken);
             int code = conn.getResponseCode();
@@ -627,12 +1446,365 @@ public final class RAllActivity extends Activity {
         }
     }
 
-    private static String urlEncode(String s) {
-        try {
-            return URLEncoder.encode(s, "UTF-8");
-        } catch (Throwable t) {
-            return s;
+    // endregion
+
+    // region Images
+
+    private void loadImage(ImageView view, String url, int targetWidth) {
+        view.setTag(url);
+        if (url == null) {
+            view.setImageDrawable(null);
+            return;
         }
+        Bitmap cached = imageCache.get(url);
+        if (cached != null) {
+            view.setImageBitmap(cached);
+            return;
+        }
+        view.setImageDrawable(null);
+        imageExecutor.execute(() -> {
+            Bitmap bmp = downloadBitmap(url, targetWidth);
+            if (bmp == null) return;
+            imageCache.put(url, bmp);
+            mainHandler.post(() -> {
+                if (url.equals(view.getTag())) view.setImageBitmap(bmp);
+            });
+        });
+    }
+
+    private static Bitmap downloadBitmap(String url, int targetWidth) {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(15000);
+            conn.setRequestProperty("User-Agent", RAllOAuth.WEBVIEW_USER_AGENT);
+            if (conn.getResponseCode() != 200) return null;
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (InputStream in = conn.getInputStream()) {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
+            byte[] bytes = out.toByteArray();
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+            int sample = 1;
+            while (targetWidth > 0 && bounds.outWidth / (sample * 2) >= targetWidth) sample *= 2;
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sample;
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    // endregion
+
+    // region Post rows
+
+    private GradientDrawable pill(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(20));
+        return d;
+    }
+
+    private GradientDrawable rounded(int color, int radiusDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radiusDp));
+        return d;
+    }
+
+    private TextView makePill(String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(C_TEXT);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(12), 0, dp(12), 0);
+        t.setBackground(pill(C_PILL));
+        return t;
+    }
+
+    private TextView makeTag(String text, int color) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(dp(6), dp(1), dp(6), dp(1));
+        t.setBackground(rounded(color, 4));
+        return t;
+    }
+
+    private static final class RowHolder {
+        ImageView subIcon;
+        TextView subLetter;
+        TextView header;
+        LinearLayout tags;
+        TextView title;
+        TextView flair;
+        TextView body;
+        FrameLayout media;
+        ImageView mediaImage;
+        TextView mediaOverlay;
+        TextView mediaLabel;
+        ImageView thumb;
+        TextView score;
+        TextView comments;
+        TextView share;
+    }
+
+    private View buildRow() {
+        RowHolder h = new RowHolder();
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(dp(16), dp(12), dp(16), dp(10));
+        row.setBackgroundColor(C_BG);
+
+        // Header: icon · r/sub · 5h   [NSFW]
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+
+        FrameLayout iconFrame = new FrameLayout(this);
+        h.subLetter = new TextView(this);
+        h.subLetter.setGravity(Gravity.CENTER);
+        h.subLetter.setTextColor(Color.WHITE);
+        h.subLetter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        h.subLetter.setTypeface(Typeface.DEFAULT_BOLD);
+        iconFrame.addView(h.subLetter, new FrameLayout.LayoutParams(dp(24), dp(24)));
+        h.subIcon = new ImageView(this);
+        h.subIcon.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        GradientDrawable oval = new GradientDrawable();
+        oval.setShape(GradientDrawable.OVAL);
+        oval.setColor(Color.TRANSPARENT);
+        h.subIcon.setBackground(oval);
+        h.subIcon.setClipToOutline(true);
+        iconFrame.addView(h.subIcon, new FrameLayout.LayoutParams(dp(24), dp(24)));
+        header.addView(iconFrame, new LinearLayout.LayoutParams(dp(24), dp(24)));
+
+        h.header = new TextView(this);
+        h.header.setTextColor(C_TEXT_2);
+        h.header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        h.header.setSingleLine(true);
+        h.header.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        hLp.leftMargin = dp(8);
+        header.addView(h.header, hLp);
+
+        h.tags = new LinearLayout(this);
+        h.tags.setOrientation(LinearLayout.HORIZONTAL);
+        header.addView(h.tags);
+        row.addView(header);
+
+        // Title + optional compact thumbnail
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+
+        h.title = new TextView(this);
+        h.title.setTextColor(C_TEXT);
+        h.title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        h.title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        h.title.setLineSpacing(dp(2), 1f);
+        h.title.setMaxLines(4);
+        h.title.setEllipsize(TextUtils.TruncateAt.END);
+        textCol.addView(h.title);
+
+        h.flair = new TextView(this);
+        h.flair.setTextColor(C_TEXT);
+        h.flair.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        h.flair.setPadding(dp(8), dp(2), dp(8), dp(2));
+        h.flair.setBackground(pill(C_PILL_ACTIVE));
+        h.flair.setSingleLine(true);
+        h.flair.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams flairLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        flairLp.topMargin = dp(6);
+        textCol.addView(h.flair, flairLp);
+
+        h.body = new TextView(this);
+        h.body.setTextColor(C_TEXT_2);
+        h.body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        h.body.setMaxLines(3);
+        h.body.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bodyLp.topMargin = dp(6);
+        textCol.addView(h.body, bodyLp);
+
+        LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        colLp.topMargin = dp(8);
+        titleRow.addView(textCol, colLp);
+
+        h.thumb = new ImageView(this);
+        h.thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        h.thumb.setBackground(rounded(C_MEDIA_BG, 8));
+        h.thumb.setClipToOutline(true);
+        LinearLayout.LayoutParams thumbLp = new LinearLayout.LayoutParams(dp(72), dp(72));
+        thumbLp.leftMargin = dp(12);
+        thumbLp.topMargin = dp(8);
+        titleRow.addView(h.thumb, thumbLp);
+        row.addView(titleRow);
+
+        // Large media (card view)
+        h.media = new FrameLayout(this);
+        h.media.setBackground(rounded(C_MEDIA_BG, 16));
+        h.media.setClipToOutline(true);
+        h.mediaImage = new ImageView(this);
+        h.mediaImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        h.media.addView(h.mediaImage, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        h.mediaOverlay = new TextView(this);
+        h.mediaOverlay.setGravity(Gravity.CENTER);
+        h.mediaOverlay.setTextColor(Color.WHITE);
+        h.mediaOverlay.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        h.mediaOverlay.setTypeface(Typeface.DEFAULT_BOLD);
+        h.media.addView(h.mediaOverlay, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        h.mediaLabel = new TextView(this);
+        h.mediaLabel.setTextColor(Color.WHITE);
+        h.mediaLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        h.mediaLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        h.mediaLabel.setPadding(dp(8), dp(3), dp(8), dp(3));
+        h.mediaLabel.setBackground(rounded(Color.parseColor("#B3000000"), 12));
+        FrameLayout.LayoutParams labelLp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
+        labelLp.setMargins(dp(10), dp(10), dp(10), dp(10));
+        h.media.addView(h.mediaLabel, labelLp);
+        LinearLayout.LayoutParams mediaLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(200));
+        mediaLp.topMargin = dp(10);
+        row.addView(h.media, mediaLp);
+
+        // Action pills
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        h.score = makePill("");
+        h.comments = makePill("");
+        h.share = makePill("↗  Share");
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+        actions.addView(h.score, p1);
+        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+        p2.leftMargin = dp(8);
+        actions.addView(h.comments, p2);
+        LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+        p3.leftMargin = dp(8);
+        actions.addView(h.share, p3);
+        LinearLayout.LayoutParams actLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        actLp.topMargin = dp(10);
+        row.addView(actions, actLp);
+
+        row.setTag(h);
+        return row;
+    }
+
+    private void bindRow(View row, PostItem item) {
+        RowHolder h = (RowHolder) row.getTag();
+        long now = System.currentTimeMillis() / 1000L;
+
+        // Subreddit icon (falls back to a coloured letter avatar).
+        String letter = item.subreddit.isEmpty() ? "r" : item.subreddit.substring(0, 1).toUpperCase();
+        h.subLetter.setText(letter);
+        GradientDrawable letterBg = new GradientDrawable();
+        letterBg.setShape(GradientDrawable.OVAL);
+        letterBg.setColor(item.subredditColor != 0 ? item.subredditColor : avatarColor(item.subreddit));
+        h.subLetter.setBackground(letterBg);
+        loadImage(h.subIcon, item.subredditIcon, dp(24));
+
+        h.header.setText("r/" + item.subreddit + " • " + RAllFormat.timeAgo(item.createdUtc, now));
+        h.header.setOnClickListener(v -> openSubreddit(item));
+        h.tags.removeAllViews();
+        if (item.over18) addTag(h, "NSFW", C_NSFW);
+        if (item.spoiler) addTag(h, "SPOILER", Color.parseColor("#3C4A52"));
+
+        h.title.setText(item.title);
+        h.flair.setVisibility(TextUtils.isEmpty(item.flair) ? View.GONE : View.VISIBLE);
+        h.flair.setText(item.flair);
+
+        boolean obscured = (item.over18 || item.spoiler) && !revealed.contains(item.id);
+        boolean hasPreview = item.previewUrl != null && item.previewW > 0 && item.previewH > 0;
+        boolean showBody = !compactView && item.isSelf && !TextUtils.isEmpty(item.selftext);
+        h.body.setVisibility(showBody ? View.VISIBLE : View.GONE);
+        if (showBody) h.body.setText(item.selftext.trim());
+
+        if (compactView || (!hasPreview && !item.isSelf)) {
+            // Compact row: small thumbnail on the right.
+            h.media.setVisibility(View.GONE);
+            String thumbUrl = hasPreview ? item.previewUrl : item.thumbnailUrl;
+            boolean showThumb = thumbUrl != null && !item.isSelf;
+            h.thumb.setVisibility(showThumb ? View.VISIBLE : View.GONE);
+            if (showThumb) {
+                if (obscured) {
+                    h.thumb.setTag(null);
+                    h.thumb.setImageDrawable(new ColorDrawable(C_PILL_ACTIVE));
+                } else {
+                    loadImage(h.thumb, thumbUrl, dp(72) * 2);
+                }
+            }
+        } else if (hasPreview) {
+            h.thumb.setVisibility(View.GONE);
+            h.media.setVisibility(View.VISIBLE);
+            int width = screenWidth - dp(32);
+            int height = (int) Math.min(width * 1.25f, Math.max(width * 0.5f, width * (item.previewH / (float) item.previewW)));
+            ViewGroup.LayoutParams lp = h.media.getLayoutParams();
+            lp.height = height;
+            h.media.setLayoutParams(lp);
+            if (obscured) {
+                h.mediaImage.setTag(null);
+                h.mediaImage.setImageDrawable(null);
+                h.mediaOverlay.setVisibility(View.VISIBLE);
+                h.mediaOverlay.setText(item.over18 ? "NSFW\nTap to view" : "Spoiler\nTap to view");
+                h.mediaOverlay.setBackgroundColor(Color.parseColor("#2A3236"));
+                h.media.setOnClickListener(v -> {
+                    revealed.add(item.id);
+                    adapter.notifyDataSetChanged();
+                });
+            } else {
+                h.mediaOverlay.setVisibility(View.GONE);
+                h.media.setOnClickListener(v -> openPost(item));
+                loadImage(h.mediaImage, item.previewUrl, width);
+            }
+            String label = item.isVideo ? "▶  Video" : item.isGallery ? "▦  Gallery"
+                : (item.domain.startsWith("i.") || item.domain.startsWith("self.")) ? null : item.domain;
+            h.mediaLabel.setVisibility(label == null ? View.GONE : View.VISIBLE);
+            h.mediaLabel.setText(label);
+        } else {
+            h.thumb.setVisibility(View.GONE);
+            h.media.setVisibility(View.GONE);
+        }
+
+        h.score.setText("⇧  " + RAllFormat.formatCount(item.score) + "  ⇩");
+        h.score.setOnClickListener(v -> openPost(item));
+        h.comments.setText("💬  " + RAllFormat.formatCount(item.numComments));
+        h.comments.setOnClickListener(v -> openPost(item));
+        h.share.setOnClickListener(v -> sharePost(item));
+    }
+
+    private void addTag(RowHolder h, String text, int color) {
+        TextView tag = makeTag(text, color);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = dp(6);
+        h.tags.addView(tag, lp);
+    }
+
+    private static int avatarColor(String name) {
+        int[] palette = {
+            Color.parseColor("#FF4500"), Color.parseColor("#0079D3"), Color.parseColor("#46D160"),
+            Color.parseColor("#FFB000"), Color.parseColor("#7193FF"), Color.parseColor("#FF66AC"),
+            Color.parseColor("#00A6A5"), Color.parseColor("#9147FF"),
+        };
+        return palette[Math.abs(name.hashCode() % palette.length)];
     }
 
     private int dp(int value) {
@@ -659,67 +1831,11 @@ public final class RAllActivity extends Activity {
 
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
-            LinearLayout row;
-            TextView scoreView;
-            TextView titleView;
-            TextView metaView;
-
-            if (convertView == null) {
-                row = new LinearLayout(RAllActivity.this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(dp(8), dp(8), dp(10), dp(8));
-
-                scoreView = new TextView(RAllActivity.this);
-                scoreView.setTextColor(Color.parseColor("#FF8B60"));
-                scoreView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-                scoreView.setTypeface(Typeface.DEFAULT_BOLD);
-                scoreView.setGravity(Gravity.CENTER);
-                LinearLayout.LayoutParams scoreLp = new LinearLayout.LayoutParams(
-                    dp(48), ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-                row.addView(scoreView, scoreLp);
-
-                LinearLayout textCol = new LinearLayout(RAllActivity.this);
-                textCol.setOrientation(LinearLayout.VERTICAL);
-                LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-                );
-                colLp.setMargins(dp(6), 0, 0, 0);
-
-                titleView = new TextView(RAllActivity.this);
-                titleView.setTextColor(Color.parseColor("#E8E8E8"));
-                titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-                titleView.setMaxLines(3);
-                titleView.setEllipsize(TextUtils.TruncateAt.END);
-                textCol.addView(titleView);
-
-                metaView = new TextView(RAllActivity.this);
-                metaView.setTextColor(Color.parseColor("#9E9E9E"));
-                metaView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-                metaView.setMaxLines(1);
-                metaView.setEllipsize(TextUtils.TruncateAt.END);
-                LinearLayout.LayoutParams metaLp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-                );
-                metaLp.topMargin = dp(2);
-                textCol.addView(metaView, metaLp);
-
-                row.addView(textCol, colLp);
-                row.setTag(new TextView[]{scoreView, titleView, metaView});
-            } else {
-                row = (LinearLayout) convertView;
-                TextView[] holder = (TextView[]) row.getTag();
-                scoreView = holder[0];
-                titleView = holder[1];
-                metaView = holder[2];
-            }
-
-            PostItem item = posts.get(position);
-            scoreView.setText(formatScore(item.score));
-            titleView.setText(item.over18 ? "[NSFW] " + item.title : item.title);
-            metaView.setText("r/" + item.subreddit + " • " + item.numComments + " comments • " + item.domain);
+            View row = convertView != null ? convertView : buildRow();
+            bindRow(row, posts.get(position));
             return row;
         }
     }
+
+    // endregion
 }
