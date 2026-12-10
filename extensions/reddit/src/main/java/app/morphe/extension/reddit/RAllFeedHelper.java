@@ -19,7 +19,9 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.Window;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
@@ -29,6 +31,7 @@ import android.widget.TextView;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 
 /**
  * Helper for surfacing and routing to true r/all in Reddit's Home feed pager tab bar.
@@ -53,6 +56,16 @@ public final class RAllFeedHelper {
     static final String KEY_RETURN_TO_RALL = "return_to_rall_after_posts";
     static final String KEY_SEPARATE_TAB = "separate_rall_tab";
     static final String KEY_OPEN_POSTS_INSIDE = "open_posts_inside_rall";
+    static final String KEY_INLINE_MEDIA = "rall_inline_media";
+    static final String KEY_GIF_AUTOPLAY = "rall_gif_autoplay";
+    static final String KEY_HIDE_FORWARD_ON_SCROLL = "rall_hide_forward_on_scroll";
+    static final String KEY_FORWARD_BAR = "rall_forward_bar";
+    static final String KEY_PROFILES_INSIDE = "rall_profiles_inside";
+    static final String KEY_FORWARD_HIDE_SCROLL_DP = "rall_forward_hide_scroll_dp";
+    /** Choices for how far you scroll before the forward buttons go away (dp ≈ ½, 1 and 2 screens). */
+    public static final int[] FORWARD_HIDE_SCROLL_CHOICES_DP = {400, 800, 1600};
+    public static final String[] FORWARD_HIDE_SCROLL_LABELS = {"Short (about half a screen)",
+        "Medium (about a screen)", "Long (about two screens)"};
     /** Tab id used for the separate r/all tab inserted next to Popular. */
     static final String RALL_TAB_ID = "rall";
     private static final long RETURN_WINDOW_MS = 60L * 60L * 1000L;
@@ -165,6 +178,53 @@ public final class RAllFeedHelper {
         SharedPreferences sp = navPrefs();
         if (sp != null) sp.edit().putBoolean(KEY_OPEN_POSTS_INSIDE, enabled).apply();
     }
+
+    private static boolean flag(String key, boolean def) {
+        SharedPreferences sp = navPrefs();
+        return sp == null ? def : sp.getBoolean(key, def);
+    }
+
+    private static void setFlag(String key, boolean value) {
+        SharedPreferences sp = navPrefs();
+        if (sp != null) sp.edit().putBoolean(key, value).apply();
+    }
+
+    /** Show images / GIFs embedded in comments and text posts instead of bare links. */
+    public static boolean isInlineMediaEnabled() { return flag(KEY_INLINE_MEDIA, true); }
+    public static void setInlineMediaEnabled(boolean v) { setFlag(KEY_INLINE_MEDIA, v); }
+
+    /** Animate GIFs in r/all without a tap. Off by default (autoplay stays opt-in). */
+    public static boolean isGifAutoplayEnabled() { return flag(KEY_GIF_AUTOPLAY, false); }
+    public static void setGifAutoplayEnabled(boolean v) { setFlag(KEY_GIF_AUTOPLAY, v); }
+
+    /** Dismiss "Back to where you were" / "Forward to r/all" once you start scrolling again. */
+    public static boolean isHideForwardOnScrollEnabled() { return flag(KEY_HIDE_FORWARD_ON_SCROLL, true); }
+    public static void setHideForwardOnScrollEnabled(boolean v) { setFlag(KEY_HIDE_FORWARD_ON_SCROLL, v); }
+
+    public static int getForwardHideScrollDp() {
+        SharedPreferences sp = navPrefs();
+        return sp == null ? 800 : sp.getInt(KEY_FORWARD_HIDE_SCROLL_DP, 800);
+    }
+
+    public static void setForwardHideScrollDp(int dp) {
+        SharedPreferences sp = navPrefs();
+        if (sp != null) sp.edit().putInt(KEY_FORWARD_HIDE_SCROLL_DP, dp).apply();
+    }
+
+    public static String forwardHideScrollLabel(int dp) {
+        for (int i = 0; i < FORWARD_HIDE_SCROLL_CHOICES_DP.length; i++) {
+            if (FORWARD_HIDE_SCROLL_CHOICES_DP[i] == dp) return FORWARD_HIDE_SCROLL_LABELS[i];
+        }
+        return dp + " dp";
+    }
+
+    /** Offer the "Forward to r/all" bar on Reddit's main screen after leaving r/all. */
+    public static boolean isForwardBarEnabled() { return flag(KEY_FORWARD_BAR, true); }
+    public static void setForwardBarEnabled(boolean v) { setFlag(KEY_FORWARD_BAR, v); }
+
+    /** Open u/ profiles inside r/all (their posts) instead of handing off to Reddit. */
+    public static boolean isProfilesInsideEnabled() { return flag(KEY_PROFILES_INSIDE, true); }
+    public static void setProfilesInsideEnabled(boolean v) { setFlag(KEY_PROFILES_INSIDE, v); }
 
     /**
      * Hooked before HomePagerScreenPresenter.n(List) returns its tab UI models. In separate-tab mode, inserts an
@@ -343,6 +403,7 @@ public final class RAllFeedHelper {
     // region Forward bar
 
     static boolean isForwardAvailable() {
+        if (!isForwardBarEnabled()) return false;
         long since = forwardSinceMs;
         return since != 0L && System.currentTimeMillis() - since <= FORWARD_WINDOW_MS;
     }
@@ -369,19 +430,102 @@ public final class RAllFeedHelper {
         try {
             ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
             if (decor.findViewWithTag(FORWARD_BAR_TAG) != null) return;
-            decor.addView(buildForwardBar(activity));
+            View bar = buildForwardBar(activity);
+            decor.addView(bar);
+            if (isHideForwardOnScrollEnabled()) watchForScroll(activity, bar);
         } catch (Throwable t) {
             CrashLogHelper.logException("RAllFeedHelper", t);
         }
     }
 
     private static void removeForwardBar(Activity activity) {
+        unwatchScroll(activity);
         try {
             ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
             View bar = decor.findViewWithTag(FORWARD_BAR_TAG);
             if (bar != null) decor.removeView(bar);
         } catch (Throwable ignored) {
         }
+    }
+
+    private static void dismissForward(Activity activity) {
+        forwardSinceMs = 0L;
+        if (FORWARD_DESTINATION.equals(peekForward())) ForwardNavigationHelper.popForwardDestination();
+        removeForwardBar(activity);
+    }
+
+    private static Window.Callback scrollWatcher;
+    private static Window.Callback watchedOriginal;
+
+    /**
+     * Wraps the main window's callback to notice the user scrolling Reddit's feed (drags that don't start on the
+     * bar, added up across gestures) and dismiss the bar after the set distance. Taps pass through untouched; the original callback is
+     * restored as soon as the bar goes away.
+     */
+    private static void watchForScroll(Activity activity, View bar) {
+        try {
+            Window w = activity.getWindow();
+            Window.Callback original = w.getCallback();
+            if (original == null || original == scrollWatcher) return;
+            final float threshold = getForwardHideScrollDp() * activity.getResources().getDisplayMetrics().density;
+            // [0] last x (NaN = not tracking), [1] last y, [2] distance dragged since the bar appeared.
+            final float[] down = {Float.NaN, 0f, 0f};
+            Window.Callback proxy = (Window.Callback) Proxy.newProxyInstance(
+                Window.Callback.class.getClassLoader(), new Class<?>[]{Window.Callback.class},
+                (p, method, args) -> {
+                    if ("dispatchTouchEvent".equals(method.getName()) && args != null
+                        && args.length == 1 && args[0] instanceof MotionEvent) {
+                        MotionEvent e = (MotionEvent) args[0];
+                        int action = e.getActionMasked();
+                        if (action == MotionEvent.ACTION_DOWN) {
+                            if (isOnView(bar, e)) {
+                                down[0] = Float.NaN;
+                            } else {
+                                down[0] = e.getRawX();
+                                down[1] = e.getRawY();
+                            }
+                        } else if (action == MotionEvent.ACTION_MOVE && !Float.isNaN(down[0])) {
+                            down[2] += (float) Math.hypot(e.getRawX() - down[0], e.getRawY() - down[1]);
+                            down[0] = e.getRawX();
+                            down[1] = e.getRawY();
+                            if (down[2] >= threshold) {
+                                down[0] = Float.NaN;
+                                main().post(() -> dismissForward(activity));
+                            }
+                        }
+                    }
+                    try {
+                        return method.invoke(original, args);
+                    } catch (java.lang.reflect.InvocationTargetException ite) {
+                        throw ite.getCause();
+                    }
+                });
+            watchedOriginal = original;
+            scrollWatcher = proxy;
+            w.setCallback(proxy);
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllFeedHelper", t);
+        }
+    }
+
+    private static void unwatchScroll(Activity activity) {
+        try {
+            Window w = activity.getWindow();
+            if (scrollWatcher != null && w.getCallback() == scrollWatcher && watchedOriginal != null) {
+                w.setCallback(watchedOriginal);
+            }
+        } catch (Throwable ignored) {
+        }
+        scrollWatcher = null;
+        watchedOriginal = null;
+    }
+
+    private static boolean isOnView(View v, MotionEvent e) {
+        int[] loc = new int[2];
+        v.getLocationOnScreen(loc);
+        float x = e.getRawX();
+        float y = e.getRawY();
+        return x >= loc[0] && x <= loc[0] + v.getWidth() && y >= loc[1] && y <= loc[1] + v.getHeight();
     }
 
     private static View buildForwardBar(Activity activity) {
@@ -417,11 +561,7 @@ public final class RAllFeedHelper {
 
         pill.setOnClickListener(v -> launchRAll(true));
         label.setOnClickListener(v -> launchRAll(true));
-        close.setOnClickListener(v -> {
-            forwardSinceMs = 0L;
-            if (FORWARD_DESTINATION.equals(peekForward())) ForwardNavigationHelper.popForwardDestination();
-            removeForwardBar(activity);
-        });
+        close.setOnClickListener(v -> dismissForward(activity));
 
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,

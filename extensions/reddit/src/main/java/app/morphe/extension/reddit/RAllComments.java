@@ -33,6 +33,8 @@ public final class RAllComments {
         public boolean isMore;         // "load more" placeholder
         public int moreCount;
         public String parentPermalink = "";
+        /** Images / GIFs embedded in the comment (media_metadata and media links in the text). */
+        public List<RAllMediaLinks.Media> media = new ArrayList<>();
     }
 
     public static final class Result {
@@ -101,7 +103,62 @@ public final class RAllComments {
         c.scoreHidden = d.optBoolean("score_hidden", false);
         c.archived = d.optBoolean("archived", false);
         c.parentPermalink = d.optString("permalink", permalink);
+        c.media = inlineMedia(d.optJSONObject("media_metadata"), c.body);
         return c;
+    }
+
+    /**
+     * Embedded media for a comment or text post: media_metadata entries (uploads, GIFs, giphy) in the order
+     * they appear in the text, then any other recognised media links in the text.
+     */
+    public static List<RAllMediaLinks.Media> inlineMedia(JSONObject meta, String text) {
+        List<RAllMediaLinks.Media> out = new ArrayList<>();
+        String body = text == null ? "" : text;
+        if (meta != null) {
+            List<String> ids = new ArrayList<>();
+            java.util.Iterator<String> keys = meta.keys();
+            while (keys.hasNext()) ids.add(keys.next());
+            final String b = body;
+            ids.sort((x, y) -> Integer.compare(position(b, x), position(b, y)));
+            for (String id : ids) {
+                JSONObject m = meta.optJSONObject(id);
+                if (m == null || !"valid".equals(m.optString("status", "valid"))) continue;
+                JSONObject src = m.optJSONObject("s");
+                if (src == null) continue;
+                RAllMediaLinks.Media media = new RAllMediaLinks.Media();
+                media.key = RAllMediaLinks.keyOfMetadataId(id);
+                media.width = src.optInt("x", 0);
+                media.height = src.optInt("y", 0);
+                String gif = clean(src.optString("gif", ""));
+                String mp4 = clean(src.optString("mp4", ""));
+                String still = clean(src.optString("u", ""));
+                if ("AnimatedImage".equals(m.optString("e")) || gif != null || mp4 != null) {
+                    media.animated = true;
+                    media.url = gif;
+                    media.mp4 = mp4;
+                    media.poster = still;
+                } else {
+                    media.url = still;
+                }
+                if (media.url == null && media.mp4 == null) continue;
+                if (!RAllMediaLinks.containsKey(out, media.key)) out.add(media);
+            }
+        }
+        for (RAllMediaLinks.Media m : RAllMediaLinks.fromText(body)) {
+            if (!RAllMediaLinks.containsKey(out, m.key)) out.add(m);
+        }
+        return out;
+    }
+
+    private static int position(String body, String id) {
+        String needle = id.startsWith("giphy|") ? id.split("\\|")[1] : id;
+        int i = body.indexOf(needle);
+        return i < 0 ? Integer.MAX_VALUE : i;
+    }
+
+    private static String clean(String url) {
+        if (url == null || url.isEmpty()) return null;
+        return url.replace("&amp;", "&");
     }
 
     /**

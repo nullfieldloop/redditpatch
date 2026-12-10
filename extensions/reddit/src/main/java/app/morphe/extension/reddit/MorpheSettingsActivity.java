@@ -23,6 +23,19 @@ import android.widget.Toast;
  * Self-contained Morphe Settings and Crash/Exception Log Viewer activity.
  */
 public class MorpheSettingsActivity extends Activity {
+    private interface Setter {
+        void set(boolean value);
+    }
+
+    private void addSwitch(LinearLayout root, int pad, String label, boolean checked, Setter setter) {
+        Switch sw = new Switch(this);
+        sw.setText(label);
+        sw.setChecked(checked);
+        sw.setPadding(0, pad / 2, 0, pad / 2);
+        sw.setOnCheckedChangeListener((b, isChecked) -> setter.set(isChecked));
+        root.addView(sw);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -130,6 +143,31 @@ public class MorpheSettingsActivity extends Activity {
             RAllFeedHelper.setReturnToRAllEnabled(isChecked)
         );
         root.addView(returnSwitch);
+        addSwitch(root, pad, "Open user profiles inside r/all", RAllFeedHelper.isProfilesInsideEnabled(),
+            RAllFeedHelper::setProfilesInsideEnabled);
+        addSwitch(root, pad, "Show images & GIFs in comments and text posts", RAllFeedHelper.isInlineMediaEnabled(),
+            RAllFeedHelper::setInlineMediaEnabled);
+        addSwitch(root, pad, "Autoplay GIFs in r/all", RAllFeedHelper.isGifAutoplayEnabled(),
+            RAllFeedHelper::setGifAutoplayEnabled);
+        addSwitch(root, pad, "\"Forward to r/all\" bar on the home screen", RAllFeedHelper.isForwardBarEnabled(),
+            RAllFeedHelper::setForwardBarEnabled);
+        addSwitch(root, pad, "Hide forward buttons when scrolling", RAllFeedHelper.isHideForwardOnScrollEnabled(),
+            RAllFeedHelper::setHideForwardOnScrollEnabled);
+        Button distanceBtn = new Button(this);
+        distanceBtn.setAllCaps(false);
+        distanceBtn.setText("Scroll distance before they hide: "
+            + RAllFeedHelper.forwardHideScrollLabel(RAllFeedHelper.getForwardHideScrollDp()));
+        distanceBtn.setOnClickListener(v -> {
+            int[] choices = RAllFeedHelper.FORWARD_HIDE_SCROLL_CHOICES_DP;
+            int current = RAllFeedHelper.getForwardHideScrollDp();
+            int next = choices[0];
+            for (int i = 0; i < choices.length; i++) {
+                if (choices[i] == current) next = choices[(i + 1) % choices.length];
+            }
+            RAllFeedHelper.setForwardHideScrollDp(next);
+            distanceBtn.setText("Scroll distance before they hide: " + RAllFeedHelper.forwardHideScrollLabel(next));
+        });
+        root.addView(distanceBtn);
 
         TextView logsHeader = new TextView(this);
         logsHeader.setText("Crash & Exception Logs");
