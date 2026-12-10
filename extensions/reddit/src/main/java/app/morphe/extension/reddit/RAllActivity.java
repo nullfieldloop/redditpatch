@@ -2689,6 +2689,23 @@ public final class RAllActivity extends Activity {
     private View postOverlay;
     private Runnable postHeaderRefresher;
 
+    private void jumpTopLevel(ListView list, List<RAllComments.CommentItem> visible, boolean forward) {
+        int headers = list.getHeaderViewsCount();
+        int[] depths = new int[visible.size()];
+        for (int i = 0; i < depths.length; i++) depths[i] = visible.get(i).depth;
+        int current = list.getFirstVisiblePosition() - headers;
+        // If the top row is only partly visible, treat the next one as current when going forward.
+        View top = list.getChildAt(0);
+        if (forward && current >= 0 && top != null && top.getTop() < -dp(8)) current++;
+        int target = RAllComments.nextTopLevelIndex(depths, current, forward);
+        if (target < 0) {
+            if (!forward) list.setSelection(0);
+            else Toast.makeText(this, "No more top-level comments", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        list.setSelectionFromTop(target + headers, 0);
+    }
+
     private void showPostView(PostItem item) {
         revealed.add(item.id); // opening a post is consent to see its media
         RAllFeedHelper.markRead(item.id);
@@ -2769,7 +2786,31 @@ public final class RAllActivity extends Activity {
         };
         ref[0] = commentAdapter;
         list.setAdapter(commentAdapter);
-        overlay.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        if (RAllFeedHelper.isCommentNavEnabled()) {
+            // RIF-style jump button: tap = next top-level comment, long-press = previous.
+            FrameLayout listBox = new FrameLayout(this);
+            listBox.addView(list, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+            TextView jump = new TextView(this);
+            jump.setText("\u2193");
+            jump.setTextColor(C_TEXT);
+            jump.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+            jump.setGravity(Gravity.CENTER);
+            jump.setBackground(RAllUi.circle(C_PILL_ACTIVE));
+            jump.setElevation(dp(4));
+            jump.setContentDescription("Next top-level comment");
+            FrameLayout.LayoutParams jLp = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.BOTTOM | Gravity.END);
+            jLp.setMargins(0, 0, dp(16), dp(16));
+            listBox.addView(jump, jLp);
+            jump.setOnClickListener(v -> jumpTopLevel(list, visible, true));
+            jump.setOnLongClickListener(v -> {
+                jumpTopLevel(list, visible, false);
+                return true;
+            });
+            overlay.addView(listBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        } else {
+            overlay.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        }
 
         // "Add a comment" bar, like Reddit's.
         overlay.addView(RAllUi.divider(this));

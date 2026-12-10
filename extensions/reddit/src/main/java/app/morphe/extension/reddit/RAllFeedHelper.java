@@ -67,6 +67,7 @@ public final class RAllFeedHelper {
     static final String KEY_DIM_READ = "rall_dim_read_posts";
     static final String KEY_HIDE_READ = "rall_hide_read_posts";
     static final String KEY_READ_IDS = "rall_read_post_ids";
+    static final String KEY_COMMENT_NAV = "rall_comment_nav_button";
     /** Choices for how far you scroll before the forward buttons go away (dp ≈ ½, 1 and 2 screens). */
     public static final int[] FORWARD_HIDE_SCROLL_CHOICES_DP = {400, 800, 1600};
     public static final String[] FORWARD_HIDE_SCROLL_LABELS = {"Short (about half a screen)",
@@ -218,6 +219,10 @@ public final class RAllFeedHelper {
     /** Leave posts already opened out of r/all listings when they load. */
     public static boolean isHideReadEnabled() { return flag(KEY_HIDE_READ, false); }
     public static void setHideReadEnabled(boolean v) { setFlag(KEY_HIDE_READ, v); }
+
+    /** Floating button in r/all comments that jumps between top-level comments. */
+    public static boolean isCommentNavEnabled() { return flag(KEY_COMMENT_NAV, true); }
+    public static void setCommentNavEnabled(boolean v) { setFlag(KEY_COMMENT_NAV, v); }
 
     private static volatile ReadPostStore readPosts;
 

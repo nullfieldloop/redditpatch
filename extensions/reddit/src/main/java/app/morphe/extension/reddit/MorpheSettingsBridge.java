@@ -249,6 +249,9 @@ public final class MorpheSettingsBridge {
         sw(ctx, rall, "rall_hide_read", "Hide read posts",
             "Leave posts you've already opened out of r/all when it loads",
             RAllFeedHelper.isHideReadEnabled(), RAllFeedHelper::setHideReadEnabled);
+        sw(ctx, rall, "rall_comment_nav", "Next-comment button",
+            "Button in r/all comments: tap for the next top-level comment, long-press for the previous",
+            RAllFeedHelper.isCommentNavEnabled(), RAllFeedHelper::setCommentNavEnabled);
         Preference clearRead = new Preference(ctx);
         clearRead.setKey("redditpatch_rall_clear_read");
         clearRead.setPersistent(false);
@@ -335,6 +338,7 @@ public final class MorpheSettingsBridge {
         setChecked(page, "rall_subreddit_filter", RAllFeedHelper.isSubredditFilterEnabled());
         setChecked(page, "rall_dim_read", RAllFeedHelper.isDimReadEnabled());
         setChecked(page, "rall_hide_read", RAllFeedHelper.isHideReadEnabled());
+        setChecked(page, "rall_comment_nav", RAllFeedHelper.isCommentNavEnabled());
         Preference filterList = page.findPreference("redditpatch_rall_subreddit_filter_list");
         if (filterList != null) filterList.setSummary(SubredditFilterEditor.summary());
         setChecked(page, "persistent_incognito", RedditPatchSettings.isPersistentIncognitoEnabled());

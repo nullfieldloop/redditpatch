@@ -165,6 +165,8 @@ public class MorpheSettingsActivity extends Activity {
             RAllFeedHelper::setDimReadEnabled);
         addSwitch(root, pad, "Hide read posts in r/all", RAllFeedHelper.isHideReadEnabled(),
             RAllFeedHelper::setHideReadEnabled);
+        addSwitch(root, pad, "Next-comment button in r/all comments", RAllFeedHelper.isCommentNavEnabled(),
+            RAllFeedHelper::setCommentNavEnabled);
         Button clearReadBtn = new Button(this);
         clearReadBtn.setAllCaps(false);
         clearReadBtn.setText("Clear r/all read history");
