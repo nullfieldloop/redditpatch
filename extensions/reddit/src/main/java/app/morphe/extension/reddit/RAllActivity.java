@@ -339,6 +339,11 @@ public final class RAllActivity extends Activity {
         listView.setOnItemClickListener((parent, view, position, id) -> {
             if (position >= 0 && position < posts.size()) openPost(posts.get(position));
         });
+        listView.setOnItemLongClickListener((parent, view, position, id) -> {
+            if (position < 0 || position >= posts.size()) return false;
+            showPostMenu(view, posts.get(position));
+            return true;
+        });
         listView.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(AbsListView view, int scrollState) {
@@ -632,6 +637,46 @@ public final class RAllActivity extends Activity {
         updateSortLabel();
         loadPage(true);
         listView.setSelection(0);
+    }
+
+    /** Long-press menu on a post: open or filter its subreddit. */
+    private void showPostMenu(View anchor, PostItem item) {
+        if (item.subreddit == null || item.subreddit.isEmpty()) return;
+        PopupMenu menu = new PopupMenu(this, anchor);
+        Menu m = menu.getMenu();
+        m.add(0, 1, 0, "Open r/" + item.subreddit);
+        boolean filtered = RAllFeedHelper.getSubredditFilter().matches(item.subreddit);
+        m.add(0, 2, 1, filtered ? "Unfilter r/" + item.subreddit : "Filter r/" + item.subreddit);
+        menu.setOnMenuItemClickListener(mi -> {
+            if (mi.getItemId() == 1) {
+                openSubreddit(item);
+            } else if (mi.getItemId() == 2) {
+                toggleSubredditFilter(item.subreddit);
+            } else {
+                return false;
+            }
+            return true;
+        });
+        menu.show();
+    }
+
+    private void toggleSubredditFilter(String subreddit) {
+        SubredditFilter current = RAllFeedHelper.getSubredditFilter();
+        if (current.matches(subreddit)) {
+            RAllFeedHelper.setSubredditFilter(current.without(subreddit));
+            Toast.makeText(this, "r/" + subreddit + " unfiltered", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        RAllFeedHelper.setSubredditFilter(current.with(subreddit));
+        if (!RAllFeedHelper.isSubredditFilterEnabled()) RAllFeedHelper.setSubredditFilterEnabled(true);
+        if (SubredditFilter.appliesToPath(currentPath)) {
+            // Drop the subreddit's posts from what's already on screen.
+            SubredditFilter f = RAllFeedHelper.getSubredditFilter();
+            java.util.Iterator<PostItem> it = posts.iterator();
+            while (it.hasNext()) if (f.matches(it.next().subreddit)) it.remove();
+            adapter.notifyDataSetChanged();
+        }
+        Toast.makeText(this, "r/" + subreddit + " filtered from r/all", Toast.LENGTH_SHORT).show();
     }
 
     private void showOverflowMenu(View anchor) {
@@ -1344,6 +1389,13 @@ public final class RAllActivity extends Activity {
                 String url = RAllFormat.buildListingUrl("https://oauth.reddit.com", path, s, t, after);
                 String json = fetchAuthorizedJson(url, token, userAgent());
                 PageResult result = parseListingJson(json);
+                SubredditFilter filter = RAllFeedHelper.activeSubredditFilter(path);
+                int fetched = result.items.size();
+                if (filter != null) {
+                    java.util.Iterator<PostItem> it = result.items.iterator();
+                    while (it.hasNext()) if (filter.matches(it.next().subreddit)) it.remove();
+                }
+                final boolean wholePageFiltered = fetched > 0 && result.items.isEmpty();
                 mainHandler.post(() -> {
                     if (generation != loadGeneration) return;
                     loading = false;
@@ -1358,6 +1410,11 @@ public final class RAllActivity extends Activity {
                     statusView.setVisibility(posts.isEmpty() ? View.VISIBLE : View.GONE);
                     if (posts.isEmpty()) statusView.setText("No posts returned.");
                     footerView.setText(afterToken != null ? "Loading…" : "You've reached the end");
+                    if (wholePageFiltered && afterToken != null) {
+                        // Every post on this page was filtered: fetch the next one instead of stalling.
+                        statusView.setVisibility(View.GONE);
+                        mainHandler.post(() -> { if (!loading) loadPage(false); });
+                    }
                     if (reset) {
                         listView.setSelection(0);
                         saveToCache();

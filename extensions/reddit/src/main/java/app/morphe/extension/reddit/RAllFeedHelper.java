@@ -62,6 +62,8 @@ public final class RAllFeedHelper {
     static final String KEY_FORWARD_BAR = "rall_forward_bar";
     static final String KEY_PROFILES_INSIDE = "rall_profiles_inside";
     static final String KEY_FORWARD_HIDE_SCROLL_DP = "rall_forward_hide_scroll_dp";
+    static final String KEY_SUBREDDIT_FILTER_ENABLED = "rall_subreddit_filter_enabled";
+    static final String KEY_SUBREDDIT_FILTER_LIST = "rall_subreddit_filter_list";
     /** Choices for how far you scroll before the forward buttons go away (dp ≈ ½, 1 and 2 screens). */
     public static final int[] FORWARD_HIDE_SCROLL_CHOICES_DP = {400, 800, 1600};
     public static final String[] FORWARD_HIDE_SCROLL_LABELS = {"Short (about half a screen)",
@@ -177,6 +179,27 @@ public final class RAllFeedHelper {
     public static void setOpenPostsInsideEnabled(boolean enabled) {
         SharedPreferences sp = navPrefs();
         if (sp != null) sp.edit().putBoolean(KEY_OPEN_POSTS_INSIDE, enabled).apply();
+    }
+
+    /** Hide posts from filtered subreddits in r/all and other mixed feeds opened inside r/all. */
+    public static boolean isSubredditFilterEnabled() { return flag(KEY_SUBREDDIT_FILTER_ENABLED, true); }
+    public static void setSubredditFilterEnabled(boolean v) { setFlag(KEY_SUBREDDIT_FILTER_ENABLED, v); }
+
+    public static SubredditFilter getSubredditFilter() {
+        SharedPreferences sp = navPrefs();
+        return SubredditFilter.parse(sp == null ? null : sp.getString(KEY_SUBREDDIT_FILTER_LIST, ""));
+    }
+
+    public static void setSubredditFilter(SubredditFilter filter) {
+        SharedPreferences sp = navPrefs();
+        if (sp != null) sp.edit().putString(KEY_SUBREDDIT_FILTER_LIST, filter.serialize()).apply();
+    }
+
+    /** The active filter for a listing path, or null when nothing should be filtered there. */
+    public static SubredditFilter activeSubredditFilter(String path) {
+        if (!isSubredditFilterEnabled() || !SubredditFilter.appliesToPath(path)) return null;
+        SubredditFilter f = getSubredditFilter();
+        return f.isEmpty() ? null : f;
     }
 
     private static boolean flag(String key, boolean def) {
