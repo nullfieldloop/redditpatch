@@ -21,7 +21,8 @@ internal const val SETTINGS_ACTIVITY_NAME = "app.morphe.extension.reddit.MorpheS
 @Suppress("unused")
 val morpheSettingsPatch = patch(
     name = "Morphe settings",
-    description = "Adds an in-app Morphe Settings screen with runtime toggles and a crash/exception log viewer.",
+    description = "Adds a redditpatch page with every runtime toggle and a crash log viewer, inside Morphe settings " +
+        "when MorpheApp/morphe-patches is applied, otherwise as its own screen.",
     default = true,
 ) {
     compatibleWith(AppCompatibility.Reddit)
