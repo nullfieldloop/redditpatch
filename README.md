@@ -57,12 +57,13 @@ Morphe bundle the same options open as a standalone screen.
 
 ### `morphe-desktop` CLI
 
-Stacked with the official Morphe patches:
+Use `patches-<version>.mpp` from the [latest release](https://github.com/nullfieldloop/redditpatch/releases/latest),
+or your own build in `patches/build/libs/`. Stacked with the official Morphe patches:
 
 ```bash
 java -jar morphe-desktop.jar patch \
   --patches=https://github.com/MorpheApp/morphe-patches \
-  --patches=patches/build/libs/patches-1.0.1.mpp \
+  --patches=patches-<version>.mpp \
   -o reddit-patched.apk \
   com.reddit.frontpage_2026.49.0.apkm
 ```
@@ -71,12 +72,13 @@ On its own:
 
 ```bash
 java -jar morphe-desktop.jar patch \
-  --patches=patches/build/libs/patches-1.0.1.mpp \
+  --patches=patches-<version>.mpp \
   -o reddit-patched.apk \
   com.reddit.frontpage_2026.49.0.apkm
 ```
 
-`scripts/build_rif_stacked.sh` builds the full RIF-style stack used for testing.
+`scripts/build_rif_stacked.sh` builds the full RIF-style stack used for testing, using the bundle for the version in
+`gradle.properties`.
 
 ## Building & verifying
 

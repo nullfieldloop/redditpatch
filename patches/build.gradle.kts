@@ -51,5 +51,17 @@ tasks {
         dependsOn(build)
         classpath = sourceSets["main"].runtimeClasspath
         mainClass.set("app.morphe.util.PatchListGeneratorKt")
+
+        // The generator reads the version from whichever .mpp it finds in build/libs, so bundles left over
+        // from an earlier version could end up in patches-list.json. Keep only this version's bundles.
+        val libsDir = layout.buildDirectory.dir("libs")
+        val currentBundles = setOf("", "-sources", "-javadoc").map { "patches-${project.version}$it.mpp" }.toSet()
+        doFirst {
+            libsDir.get().asFile.listFiles { f -> f.name.endsWith(".mpp") && f.name !in currentBundles }
+                ?.forEach { stale ->
+                    logger.lifecycle("Removing stale bundle ${stale.name}")
+                    stale.delete()
+                }
+        }
     }
 }
