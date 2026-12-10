@@ -161,6 +161,18 @@ public class MorpheSettingsActivity extends Activity {
         filterBtn.setOnClickListener(v -> SubredditFilterEditor.show(this,
             () -> filterBtn.setText("Filtered subreddits: " + SubredditFilterEditor.summary())));
         root.addView(filterBtn);
+        addSwitch(root, pad, "Dim read posts in r/all", RAllFeedHelper.isDimReadEnabled(),
+            RAllFeedHelper::setDimReadEnabled);
+        addSwitch(root, pad, "Hide read posts in r/all", RAllFeedHelper.isHideReadEnabled(),
+            RAllFeedHelper::setHideReadEnabled);
+        Button clearReadBtn = new Button(this);
+        clearReadBtn.setAllCaps(false);
+        clearReadBtn.setText("Clear r/all read history");
+        clearReadBtn.setOnClickListener(v -> {
+            RAllFeedHelper.clearReadPosts();
+            Toast.makeText(this, "Read history cleared", Toast.LENGTH_SHORT).show();
+        });
+        root.addView(clearReadBtn);
         Button distanceBtn = new Button(this);
         distanceBtn.setAllCaps(false);
         distanceBtn.setText("Scroll distance before they hide: "

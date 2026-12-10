@@ -64,6 +64,9 @@ public final class RAllFeedHelper {
     static final String KEY_FORWARD_HIDE_SCROLL_DP = "rall_forward_hide_scroll_dp";
     static final String KEY_SUBREDDIT_FILTER_ENABLED = "rall_subreddit_filter_enabled";
     static final String KEY_SUBREDDIT_FILTER_LIST = "rall_subreddit_filter_list";
+    static final String KEY_DIM_READ = "rall_dim_read_posts";
+    static final String KEY_HIDE_READ = "rall_hide_read_posts";
+    static final String KEY_READ_IDS = "rall_read_post_ids";
     /** Choices for how far you scroll before the forward buttons go away (dp ≈ ½, 1 and 2 screens). */
     public static final int[] FORWARD_HIDE_SCROLL_CHOICES_DP = {400, 800, 1600};
     public static final String[] FORWARD_HIDE_SCROLL_LABELS = {"Short (about half a screen)",
@@ -206,6 +209,45 @@ public final class RAllFeedHelper {
         if (!isSubredditFilterEnabled() || !SubredditFilter.appliesToPath(path)) return null;
         SubredditFilter f = getSubredditFilter();
         return f.isEmpty() ? null : f;
+    }
+
+    /** Dim the titles of posts already opened in r/all. */
+    public static boolean isDimReadEnabled() { return flag(KEY_DIM_READ, true); }
+    public static void setDimReadEnabled(boolean v) { setFlag(KEY_DIM_READ, v); }
+
+    /** Leave posts already opened out of r/all listings when they load. */
+    public static boolean isHideReadEnabled() { return flag(KEY_HIDE_READ, false); }
+    public static void setHideReadEnabled(boolean v) { setFlag(KEY_HIDE_READ, v); }
+
+    private static volatile ReadPostStore readPosts;
+
+    public static ReadPostStore readPosts() {
+        ReadPostStore s = readPosts;
+        if (s == null) {
+            synchronized (RAllFeedHelper.class) {
+                if (readPosts == null) {
+                    SharedPreferences sp = navPrefs();
+                    readPosts = ReadPostStore.parse(sp == null ? null : sp.getString(KEY_READ_IDS, ""),
+                        ReadPostStore.DEFAULT_LIMIT);
+                }
+                s = readPosts;
+            }
+        }
+        return s;
+    }
+
+    public static void markRead(String postId) {
+        ReadPostStore s = readPosts();
+        if (s.add(postId)) {
+            SharedPreferences sp = navPrefs();
+            if (sp != null) sp.edit().putString(KEY_READ_IDS, s.serialize()).apply();
+        }
+    }
+
+    public static void clearReadPosts() {
+        readPosts().clear();
+        SharedPreferences sp = navPrefs();
+        if (sp != null) sp.edit().remove(KEY_READ_IDS).apply();
     }
 
     private static boolean flag(String key, boolean def) {

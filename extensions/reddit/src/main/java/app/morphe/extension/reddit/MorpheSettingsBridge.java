@@ -243,6 +243,23 @@ public final class MorpheSettingsBridge {
             return true;
         });
         rall.addPreference(filterList);
+        sw(ctx, rall, "rall_dim_read", "Dim read posts",
+            "Grey out titles of posts you've already opened in r/all",
+            RAllFeedHelper.isDimReadEnabled(), RAllFeedHelper::setDimReadEnabled);
+        sw(ctx, rall, "rall_hide_read", "Hide read posts",
+            "Leave posts you've already opened out of r/all when it loads",
+            RAllFeedHelper.isHideReadEnabled(), RAllFeedHelper::setHideReadEnabled);
+        Preference clearRead = new Preference(ctx);
+        clearRead.setKey("redditpatch_rall_clear_read");
+        clearRead.setPersistent(false);
+        clearRead.setTitle("Clear read history");
+        clearRead.setSummary("Forget which r/all posts you've opened (kept only on this device)");
+        clearRead.setOnPreferenceClickListener(p -> {
+            RAllFeedHelper.clearReadPosts();
+            android.widget.Toast.makeText(ctx, "Read history cleared", android.widget.Toast.LENGTH_SHORT).show();
+            return true;
+        });
+        rall.addPreference(clearRead);
 
         PreferenceCategory privacy = category(ctx, page, "Privacy");
         sw(ctx, privacy, "persistent_incognito", "Persistent Anonymous (Incognito) browsing",
@@ -316,6 +333,8 @@ public final class MorpheSettingsBridge {
         setChecked(page, "rall_forward_bar", RAllFeedHelper.isForwardBarEnabled());
         setChecked(page, "rall_hide_forward_on_scroll", RAllFeedHelper.isHideForwardOnScrollEnabled());
         setChecked(page, "rall_subreddit_filter", RAllFeedHelper.isSubredditFilterEnabled());
+        setChecked(page, "rall_dim_read", RAllFeedHelper.isDimReadEnabled());
+        setChecked(page, "rall_hide_read", RAllFeedHelper.isHideReadEnabled());
         Preference filterList = page.findPreference("redditpatch_rall_subreddit_filter_list");
         if (filterList != null) filterList.setSummary(SubredditFilterEditor.summary());
         setChecked(page, "persistent_incognito", RedditPatchSettings.isPersistentIncognitoEnabled());
