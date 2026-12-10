@@ -153,6 +153,14 @@ public class MorpheSettingsActivity extends Activity {
             RAllFeedHelper::setForwardBarEnabled);
         addSwitch(root, pad, "Hide forward buttons when scrolling", RAllFeedHelper.isHideForwardOnScrollEnabled(),
             RAllFeedHelper::setHideForwardOnScrollEnabled);
+        addSwitch(root, pad, "Filter subreddits in r/all", RAllFeedHelper.isSubredditFilterEnabled(),
+            RAllFeedHelper::setSubredditFilterEnabled);
+        Button filterBtn = new Button(this);
+        filterBtn.setAllCaps(false);
+        filterBtn.setText("Filtered subreddits: " + SubredditFilterEditor.summary());
+        filterBtn.setOnClickListener(v -> SubredditFilterEditor.show(this,
+            () -> filterBtn.setText("Filtered subreddits: " + SubredditFilterEditor.summary())));
+        root.addView(filterBtn);
         Button distanceBtn = new Button(this);
         distanceBtn.setAllCaps(false);
         distanceBtn.setText("Scroll distance before they hide: "

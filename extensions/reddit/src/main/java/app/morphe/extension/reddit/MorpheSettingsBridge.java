@@ -230,6 +230,20 @@ public final class MorpheSettingsBridge {
             return true;
         });
 
+        sw(ctx, rall, "rall_subreddit_filter", "Filter subreddits",
+            "Hide posts from chosen subreddits in r/all and other mixed feeds",
+            RAllFeedHelper.isSubredditFilterEnabled(), RAllFeedHelper::setSubredditFilterEnabled);
+        Preference filterList = new Preference(ctx);
+        filterList.setKey("redditpatch_rall_subreddit_filter_list");
+        filterList.setPersistent(false);
+        filterList.setTitle("Filtered subreddits");
+        filterList.setSummary(SubredditFilterEditor.summary());
+        filterList.setOnPreferenceClickListener(p -> {
+            SubredditFilterEditor.show(ctx, () -> p.setSummary(SubredditFilterEditor.summary()));
+            return true;
+        });
+        rall.addPreference(filterList);
+
         PreferenceCategory privacy = category(ctx, page, "Privacy");
         sw(ctx, privacy, "persistent_incognito", "Persistent Anonymous (Incognito) browsing",
             "Stay in Incognito until you turn it off yourself",
@@ -301,6 +315,9 @@ public final class MorpheSettingsBridge {
         setChecked(page, "rall_gif_autoplay", RAllFeedHelper.isGifAutoplayEnabled());
         setChecked(page, "rall_forward_bar", RAllFeedHelper.isForwardBarEnabled());
         setChecked(page, "rall_hide_forward_on_scroll", RAllFeedHelper.isHideForwardOnScrollEnabled());
+        setChecked(page, "rall_subreddit_filter", RAllFeedHelper.isSubredditFilterEnabled());
+        Preference filterList = page.findPreference("redditpatch_rall_subreddit_filter_list");
+        if (filterList != null) filterList.setSummary(SubredditFilterEditor.summary());
         setChecked(page, "persistent_incognito", RedditPatchSettings.isPersistentIncognitoEnabled());
     }
 
