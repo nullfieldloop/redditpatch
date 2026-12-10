@@ -16,9 +16,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-class Phase2bPatchesTest {
+class SettingsPatchesTest {
     @Test
-    fun `phase 2b patches are enabled by default and fail loudly on missing Application`() {
+    fun `settings and crash log patches are enabled by default and fail loudly on missing Application`() {
         assertEquals("Log exceptions", crashLogPatch.name)
         assertTrue(crashLogPatch.default)
 

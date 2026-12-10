@@ -26,7 +26,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-class Phase1TargetsTest {
+class PrivacyPatchTargetsTest {
     @Test
     fun `resolvers fail loudly when required classes or methods are missing`() {
         assertFailsWith<PatchException> { resolveHideAdsTargets(emptyList()) }
@@ -69,7 +69,7 @@ class Phase1TargetsTest {
     }
 
     @Test
-    fun `all phase 1 target resolvers match real Reddit 2026_49_0 APKM uniquely`() {
+    fun `all privacy patch target resolvers match real Reddit 2026_49_0 APKM uniquely`() {
         val stockClasses = RedditApkmTestFixture.loadStockClasses()
 
         val adTargets = resolveHideAdsTargets(stockClasses)

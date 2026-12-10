@@ -16,9 +16,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-class Phase2PatchesTest {
+class ClutterPatchesTest {
     @Test
-    fun `phase 2 patches are enabled by default and fail loudly on missing targets`() {
+    fun `clutter patches are enabled by default and fail loudly on missing targets`() {
         assertEquals("Hide navigation clutter", hideNavigationButtonsPatch.name)
         assertTrue(hideNavigationButtonsPatch.default)
 
