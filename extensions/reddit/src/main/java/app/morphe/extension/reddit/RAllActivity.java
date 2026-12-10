@@ -1391,9 +1391,16 @@ public final class RAllActivity extends Activity {
                 PageResult result = parseListingJson(json);
                 SubredditFilter filter = RAllFeedHelper.activeSubredditFilter(path);
                 int fetched = result.items.size();
-                if (filter != null) {
+                boolean hideRead = RAllFeedHelper.isHideReadEnabled();
+                if (filter != null || hideRead) {
+                    ReadPostStore read = hideRead ? RAllFeedHelper.readPosts() : null;
                     java.util.Iterator<PostItem> it = result.items.iterator();
-                    while (it.hasNext()) if (filter.matches(it.next().subreddit)) it.remove();
+                    while (it.hasNext()) {
+                        PostItem p = it.next();
+                        if ((filter != null && filter.matches(p.subreddit)) || (read != null && read.contains(p.id))) {
+                            it.remove();
+                        }
+                    }
                 }
                 final boolean wholePageFiltered = fetched > 0 && result.items.isEmpty();
                 mainHandler.post(() -> {
@@ -1455,6 +1462,8 @@ public final class RAllActivity extends Activity {
 
     private void openPost(PostItem item) {
         if (item == null || TextUtils.isEmpty(item.permalink)) return;
+        RAllFeedHelper.markRead(item.id);
+        if (adapter != null) adapter.notifyDataSetChanged();
         if (RAllFeedHelper.isOpenPostsInsideEnabled()) {
             showPostView(item);
             return;
@@ -2044,6 +2053,8 @@ public final class RAllActivity extends Activity {
 
         h.title.setText(item.title);
         h.title.setMaxLines(detail ? Integer.MAX_VALUE : 4);
+        boolean dim = !detail && RAllFeedHelper.isDimReadEnabled() && RAllFeedHelper.readPosts().contains(item.id);
+        h.title.setTextColor(dim ? C_TEXT_2 : C_TEXT);
         h.flair.setVisibility(TextUtils.isEmpty(item.flair) ? View.GONE : View.VISIBLE);
         h.flair.setText(item.flair);
 
@@ -2680,6 +2691,8 @@ public final class RAllActivity extends Activity {
 
     private void showPostView(PostItem item) {
         revealed.add(item.id); // opening a post is consent to see its media
+        RAllFeedHelper.markRead(item.id);
+        if (adapter != null) adapter.notifyDataSetChanged();
         LinearLayout overlay = new LinearLayout(this);
         overlay.setOrientation(LinearLayout.VERTICAL);
         overlay.setBackgroundColor(C_BG);
