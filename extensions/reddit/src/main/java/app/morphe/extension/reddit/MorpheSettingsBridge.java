@@ -233,6 +233,9 @@ public final class MorpheSettingsBridge {
         sw(ctx, rall, "rall_subreddit_filter", "Filter subreddits",
             "Hide posts from chosen subreddits in r/all and other mixed feeds",
             RAllFeedHelper.isSubredditFilterEnabled(), RAllFeedHelper::setSubredditFilterEnabled);
+        sw(ctx, rall, "main_feed_subreddit_filter", "Filter them in Home and Popular",
+            "Also hide the filtered subreddits in Reddit's own feeds (needs the Subreddit filter patch)",
+            RAllFeedHelper.isMainFeedSubredditFilterEnabled(), RAllFeedHelper::setMainFeedSubredditFilterEnabled);
         Preference filterList = new Preference(ctx);
         filterList.setKey("redditpatch_rall_subreddit_filter_list");
         filterList.setPersistent(false);
@@ -336,6 +339,7 @@ public final class MorpheSettingsBridge {
         setChecked(page, "rall_forward_bar", RAllFeedHelper.isForwardBarEnabled());
         setChecked(page, "rall_hide_forward_on_scroll", RAllFeedHelper.isHideForwardOnScrollEnabled());
         setChecked(page, "rall_subreddit_filter", RAllFeedHelper.isSubredditFilterEnabled());
+        setChecked(page, "main_feed_subreddit_filter", RAllFeedHelper.isMainFeedSubredditFilterEnabled());
         setChecked(page, "rall_dim_read", RAllFeedHelper.isDimReadEnabled());
         setChecked(page, "rall_hide_read", RAllFeedHelper.isHideReadEnabled());
         setChecked(page, "rall_comment_nav", RAllFeedHelper.isCommentNavEnabled());

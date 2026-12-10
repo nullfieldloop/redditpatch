@@ -155,6 +155,8 @@ public class MorpheSettingsActivity extends Activity {
             RAllFeedHelper::setHideForwardOnScrollEnabled);
         addSwitch(root, pad, "Filter subreddits in r/all", RAllFeedHelper.isSubredditFilterEnabled(),
             RAllFeedHelper::setSubredditFilterEnabled);
+        addSwitch(root, pad, "Also filter them in Home and Popular", RAllFeedHelper.isMainFeedSubredditFilterEnabled(),
+            RAllFeedHelper::setMainFeedSubredditFilterEnabled);
         Button filterBtn = new Button(this);
         filterBtn.setAllCaps(false);
         filterBtn.setText("Filtered subreddits: " + SubredditFilterEditor.summary());
