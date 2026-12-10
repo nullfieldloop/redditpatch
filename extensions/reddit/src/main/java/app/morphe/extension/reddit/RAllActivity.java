@@ -44,6 +44,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.PopupMenu;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -153,6 +154,8 @@ public final class RAllActivity extends Activity {
     /** Reddit identity r/all is currently shown for: a username, or {@link #ANON}. */
     private String account = ANON;
     private TextView footerView;
+    private ProgressBar progressBar;
+    private boolean userRefresh;
     private LinearLayout setupPanel;
     private EditText clientIdInput;
     private EditText redirectUriInput;
@@ -228,6 +231,12 @@ public final class RAllActivity extends Activity {
         View toolbarDivider = new View(this);
         toolbarDivider.setBackgroundColor(C_DIVIDER);
         root.addView(toolbarDivider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+
+        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progressBar.setIndeterminate(true);
+        progressBar.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(C_ACCENT));
+        progressBar.setVisibility(View.INVISIBLE);
+        root.addView(progressBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
 
         incognitoBanner = new TextView(this);
         incognitoBanner.setText("🕶  You're browsing anonymously — posts open in Incognito");
@@ -357,9 +366,18 @@ public final class RAllActivity extends Activity {
 
     /** Leave r/all on purpose: Reddit's Home pager goes back to the tab you came from. */
     private void exitRAll() {
-        feedCache = null;
+        // Keep the feed cache so the "Forward to r/all" bar can bring the user back to the same spot.
+        saveToCache();
         RAllFeedHelper.onExplicitExit();
         finish();
+    }
+
+    private void refreshFeed() {
+        userRefresh = true;
+        feedCache = null;
+        revealed.clear();
+        listView.smoothScrollToPosition(0);
+        loadPage(true);
     }
 
     @Override
@@ -491,10 +509,7 @@ public final class RAllActivity extends Activity {
         toolbar.addView(sortSubtitle, sortLp);
 
         TextView refresh = makeIconButton("↻");
-        refresh.setOnClickListener(v -> {
-            listView.setSelection(0);
-            loadPage(true);
-        });
+        refresh.setOnClickListener(v -> refreshFeed());
         toolbar.addView(refresh);
 
         incognitoButton = makeIconButton("🕶");
@@ -1219,6 +1234,7 @@ public final class RAllActivity extends Activity {
             }
         }
         footerView.setText("Loading…");
+        if (reset) progressBar.setVisibility(View.VISIBLE);
 
         final String feedAcct = feedAccount();
         final String s = sort;
@@ -1234,6 +1250,7 @@ public final class RAllActivity extends Activity {
                 mainHandler.post(() -> {
                     if (generation != loadGeneration) return;
                     loading = false;
+                    progressBar.setVisibility(View.INVISIBLE);
                     if (reset) {
                         posts.clear();
                         revealed.clear();
@@ -1244,12 +1261,25 @@ public final class RAllActivity extends Activity {
                     statusView.setVisibility(posts.isEmpty() ? View.VISIBLE : View.GONE);
                     if (posts.isEmpty()) statusView.setText("No posts returned.");
                     footerView.setText(afterToken != null ? "Loading…" : "You've reached the end");
+                    if (reset) {
+                        listView.setSelection(0);
+                        saveToCache();
+                    }
+                    if (reset && userRefresh) {
+                        userRefresh = false;
+                        Toast.makeText(RAllActivity.this, "r/all refreshed", Toast.LENGTH_SHORT).show();
+                    }
                 });
             } catch (Throwable e) {
                 CrashLogHelper.logException("RAllActivity", e);
                 mainHandler.post(() -> {
                     if (generation != loadGeneration) return;
                     loading = false;
+                    progressBar.setVisibility(View.INVISIBLE);
+                    if (reset && userRefresh) {
+                        userRefresh = false;
+                        Toast.makeText(RAllActivity.this, "Refresh failed: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    }
                     if (!ANON.equals(feedAcct) && !hasUserToken(feedAcct)) {
                         // The account's r/all sign-in was revoked/expired: show anonymous r/all instead.
                         updateAccountUi();
@@ -1423,6 +1453,8 @@ public final class RAllActivity extends Activity {
             conn.setRequestProperty("User-Agent", userAgent);
             conn.setRequestProperty("Accept", "application/json");
             conn.setRequestProperty("Authorization", "Bearer " + bearerToken);
+            conn.setUseCaches(false);
+            conn.setRequestProperty("Cache-Control", "no-cache");
             int code = conn.getResponseCode();
             String body = readStream(code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream());
             if (code < 200 || code >= 300) {

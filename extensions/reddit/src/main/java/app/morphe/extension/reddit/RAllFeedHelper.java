@@ -14,6 +14,17 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
@@ -56,6 +67,12 @@ public final class RAllFeedHelper {
     private static volatile long lastLaunchMs = 0L;
     private static volatile String lastNonRAllTabId = DEFAULT_TAB_ID;
     private static volatile long pendingReturnSinceMs = 0L;
+    /** Set when the user leaves r/all; drives the "Forward to r/all" bar on Reddit's main screen. */
+    private static volatile long forwardSinceMs = 0L;
+    private static final long FORWARD_WINDOW_MS = 30L * 60L * 1000L;
+    private static final String FORWARD_DESTINATION = "rall";
+    private static final String FORWARD_BAR_TAG = "redditpatch_rall_forward_bar";
+    private static final String MAIN_ACTIVITY = "com.reddit.launch.main.MainActivity";
     private static volatile Handler mainHandler;
 
     private static Handler main() {
@@ -80,6 +97,9 @@ public final class RAllFeedHelper {
                 public void onActivityResumed(Activity activity) {
                     if (!(activity instanceof RAllActivity)) {
                         currentActivityRef = new WeakReference<>(activity);
+                        if (MAIN_ACTIVITY.equals(activity.getClass().getName())) {
+                            updateForwardBar(activity);
+                        }
                     }
                 }
 
@@ -176,8 +196,14 @@ public final class RAllFeedHelper {
     /** Called when the user leaves r/all on purpose (back / ←): return Home's pager to the previous tab. */
     static void onExplicitExit() {
         pendingReturnSinceMs = 0L;
+        forwardSinceMs = System.currentTimeMillis();
+        ForwardNavigationHelper.recordPoppedDestination(FORWARD_DESTINATION);
         final String target = lastNonRAllTabId == null ? DEFAULT_TAB_ID : lastNonRAllTabId;
         main().post(() -> selectHomeTab(target));
+        main().postDelayed(() -> {
+            Activity a = currentActivityRef.get();
+            if (a != null && MAIN_ACTIVITY.equals(a.getClass().getName())) updateForwardBar(a);
+        }, 300L);
         // Retry once after Home has resumed, in case the pager wasn't attached yet.
         main().postDelayed(() -> selectHomeTab(target), 400L);
     }
@@ -188,6 +214,7 @@ public final class RAllFeedHelper {
         long now = System.currentTimeMillis();
         if (now - lastLaunchMs < 600L) return;
         lastLaunchMs = now;
+        clearForward();
         // Make sure opening r/all (which stops Reddit's own screens) can't auto-exit an Incognito session.
         IncognitoQuickToggleHelper.syncPersistenceWithLiveSession();
         try {
@@ -212,6 +239,110 @@ public final class RAllFeedHelper {
             CrashLogHelper.logException("RAllFeedHelper", t);
         }
     }
+
+    // region Forward bar
+
+    static boolean isForwardAvailable() {
+        long since = forwardSinceMs;
+        return since != 0L && System.currentTimeMillis() - since <= FORWARD_WINDOW_MS;
+    }
+
+    private static void clearForward() {
+        forwardSinceMs = 0L;
+        if (FORWARD_DESTINATION.equals(peekForward())) ForwardNavigationHelper.popForwardDestination();
+        Activity a = currentActivityRef.get();
+        if (a != null) main().post(() -> removeForwardBar(a));
+    }
+
+    private static String peekForward() {
+        String top = ForwardNavigationHelper.popForwardDestination();
+        if (top != null) ForwardNavigationHelper.recordPoppedDestination(top);
+        return top;
+    }
+
+    /** Shows or hides the floating "Forward to r/all" bar on Reddit's main screen. */
+    private static void updateForwardBar(Activity activity) {
+        if (!isForwardAvailable()) {
+            removeForwardBar(activity);
+            return;
+        }
+        try {
+            ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+            if (decor.findViewWithTag(FORWARD_BAR_TAG) != null) return;
+            decor.addView(buildForwardBar(activity));
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllFeedHelper", t);
+        }
+    }
+
+    private static void removeForwardBar(Activity activity) {
+        try {
+            ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
+            View bar = decor.findViewWithTag(FORWARD_BAR_TAG);
+            if (bar != null) decor.removeView(bar);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static View buildForwardBar(Activity activity) {
+        float density = activity.getResources().getDisplayMetrics().density;
+        java.util.function.IntUnaryOperator dp = v -> Math.round(v * density);
+
+        LinearLayout pill = new LinearLayout(activity);
+        pill.setTag(FORWARD_BAR_TAG);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(dp.applyAsInt(16), dp.applyAsInt(6), dp.applyAsInt(6), dp.applyAsInt(6));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.parseColor("#FF4500"));
+        bg.setCornerRadius(dp.applyAsInt(24));
+        pill.setBackground(bg);
+        pill.setElevation(dp.applyAsInt(8));
+
+        TextView label = new TextView(activity);
+        label.setText("Forward to r/all  ›");
+        label.setTextColor(Color.WHITE);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        label.setTypeface(Typeface.DEFAULT_BOLD);
+        pill.addView(label);
+
+        TextView close = new TextView(activity);
+        close.setText("✕");
+        close.setTextColor(Color.WHITE);
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        close.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams closeLp = new LinearLayout.LayoutParams(dp.applyAsInt(32), dp.applyAsInt(32));
+        closeLp.leftMargin = dp.applyAsInt(6);
+        pill.addView(close, closeLp);
+
+        pill.setOnClickListener(v -> launchRAll(true));
+        label.setOnClickListener(v -> launchRAll(true));
+        close.setOnClickListener(v -> {
+            forwardSinceMs = 0L;
+            if (FORWARD_DESTINATION.equals(peekForward())) ForwardNavigationHelper.popForwardDestination();
+            removeForwardBar(activity);
+        });
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lp.bottomMargin = dp.applyAsInt(80);
+        pill.setLayoutParams(lp);
+        // Sit above the navigation bar and Reddit's bottom tabs.
+        pill.setOnApplyWindowInsetsListener((v, insets) -> {
+            int navBottom = insets.getInsets(WindowInsets.Type.systemBars()).bottom;
+            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) v.getLayoutParams();
+            int want = navBottom + Math.round(72 * density);
+            if (p.bottomMargin != want) {
+                p.bottomMargin = want;
+                v.setLayoutParams(p);
+            }
+            return insets;
+        });
+        return pill;
+    }
+
+    // endregion
 
     private static void captureHomePager(Object presenter) {
         if (presenter == null) return;
