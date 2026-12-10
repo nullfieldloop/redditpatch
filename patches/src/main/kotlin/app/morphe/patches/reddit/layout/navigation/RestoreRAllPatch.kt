@@ -78,7 +78,8 @@ internal fun resolveRestoreRAllTargets(classes: Collection<ClassDef>): RestoreRA
 @Suppress("unused")
 val restoreRAllPatch = patch(
     name = "Restore r/all feed",
-    description = "Forces the Popular/All home pager tab to always be shown, allows it as a landing tab, and surfaces it as r/all.",
+    description = "Brings back a real r/all: a RIF-style feed with per-account sign-in, voting, comments, images, GIFs, " +
+        "videos, user profiles and Incognito support, opened from the Popular tab (or its own tab).",
     default = true,
 ) {
     compatibleWith(AppCompatibility.Reddit)
