@@ -41,8 +41,14 @@ public final class RAllFormat {
     }
 
     public static String buildFeedUrl(String baseUrl, String sort, String time, String after) {
+        return buildListingUrl(baseUrl, "/r/all", sort, time, after);
+    }
+
+    /** Listing URL for any path such as {@code /r/all} or {@code /r/pics}. */
+    public static String buildListingUrl(String baseUrl, String path, String sort, String time, String after) {
         StringBuilder sb = new StringBuilder();
-        sb.append(baseUrl).append("/r/all/").append(sort).append(".json?raw_json=1&limit=25&sr_detail=1");
+        String p = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
+        sb.append(baseUrl).append(p).append("/").append(sort).append(".json?raw_json=1&limit=25&sr_detail=1");
         if (time != null && !time.isEmpty() && ("top".equals(sort) || "controversial".equals(sort))) {
             sb.append("&t=").append(time);
         }
@@ -78,5 +84,19 @@ public final class RAllFormat {
         String u = url.trim().replace("&amp;", "&");
         if (u.isEmpty() || !u.startsWith("http")) return null;
         return u;
+    }
+
+    /** Comments URL for a post permalink such as {@code /r/pics/comments/abc/title/}. */
+    public static String buildCommentsUrl(String baseUrl, String permalink, String sort) {
+        String p = permalink.startsWith("http") ? permalink.replaceFirst("^https?://[^/]+", "") : permalink;
+        if (p.endsWith("/")) p = p.substring(0, p.length() - 1);
+        return baseUrl + p + ".json?raw_json=1&limit=200&depth=10&sort=" + (sort == null ? "confidence" : sort);
+    }
+
+    /** Display title for a listing path: "/r/all" -> "r/all". */
+    public static String pathTitle(String path) {
+        if (path == null || path.isEmpty()) return "r/all";
+        String p = path.startsWith("/") ? path.substring(1) : path;
+        return p.endsWith("/") ? p.substring(0, p.length() - 1) : p;
     }
 }

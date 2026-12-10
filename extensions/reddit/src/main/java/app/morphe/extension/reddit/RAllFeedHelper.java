@@ -51,6 +51,10 @@ public final class RAllFeedHelper {
 
     static final String PREFS_NAME = "redditpatch_rall_nav";
     static final String KEY_RETURN_TO_RALL = "return_to_rall_after_posts";
+    static final String KEY_SEPARATE_TAB = "separate_rall_tab";
+    static final String KEY_OPEN_POSTS_INSIDE = "open_posts_inside_rall";
+    /** Tab id used for the separate r/all tab inserted next to Popular. */
+    static final String RALL_TAB_ID = "rall";
     private static final long RETURN_WINDOW_MS = 60L * 60L * 1000L;
 
     /** HomePagerScreen.Z5(String): selects a Home pager tab by id (Reddit 2026.49.0). */
@@ -117,6 +121,7 @@ public final class RAllFeedHelper {
      * Replaces the Popular tab's display title with "r/all", leaving all other tabs unchanged.
      */
     public static String resolveTabTitle(String originalTitle, Object tab) {
+        if (isSeparateTabEnabled()) return originalTitle;
         if (tab != null && POPULAR_TAB_CLASS.equals(tab.getClass().getName())) {
             return R_ALL_LABEL;
         }
@@ -133,6 +138,69 @@ public final class RAllFeedHelper {
     public static boolean isReturnToRAllEnabled() {
         SharedPreferences sp = navPrefs();
         return sp == null || sp.getBoolean(KEY_RETURN_TO_RALL, true);
+    }
+
+    /** Experimental: keep Reddit's Popular tab and add r/all as its own tab next to it (needs app restart). */
+    public static boolean isSeparateTabEnabled() {
+        SharedPreferences sp = navPrefs();
+        return sp != null && sp.getBoolean(KEY_SEPARATE_TAB, false);
+    }
+
+    public static void setSeparateTabEnabled(boolean enabled) {
+        SharedPreferences sp = navPrefs();
+        if (sp != null) sp.edit().putBoolean(KEY_SEPARATE_TAB, enabled).commit();
+    }
+
+    /** Open posts in r/all's built-in viewer (comments, video, voting) instead of handing off to Reddit. */
+    public static boolean isOpenPostsInsideEnabled() {
+        SharedPreferences sp = navPrefs();
+        return sp == null || sp.getBoolean(KEY_OPEN_POSTS_INSIDE, true);
+    }
+
+    public static void setOpenPostsInsideEnabled(boolean enabled) {
+        SharedPreferences sp = navPrefs();
+        if (sp != null) sp.edit().putBoolean(KEY_OPEN_POSTS_INSIDE, enabled).apply();
+    }
+
+    /**
+     * Hooked before HomePagerScreenPresenter.n(List) returns its tab UI models. In separate-tab mode, inserts an
+     * "r/all" tab (a copy of the Popular tab model with id {@link #RALL_TAB_ID}) right after Popular.
+     */
+    @SuppressWarnings("unchecked")
+    public static void augmentTabs(Object tabs) {
+        if (!(tabs instanceof java.util.List) || !isSeparateTabEnabled()) return;
+        try {
+            java.util.List<Object> list = (java.util.List<Object>) tabs;
+            int popularIndex = -1;
+            for (int i = 0; i < list.size(); i++) {
+                String id = tabId(list.get(i));
+                if (RALL_TAB_ID.equals(id)) return;
+                if (POPULAR_TAB_ID.equals(id)) popularIndex = i;
+            }
+            if (popularIndex < 0) return;
+            Object popular = list.get(popularIndex);
+            Class<?> cls = popular.getClass();
+            java.lang.reflect.Constructor<?> ctor = null;
+            for (java.lang.reflect.Constructor<?> c : cls.getDeclaredConstructors()) {
+                Class<?>[] p = c.getParameterTypes();
+                if (p.length == 5 && p[0] == String.class && p[1] == String.class && p[2] == boolean.class) {
+                    ctor = c;
+                    break;
+                }
+            }
+            if (ctor == null) return;
+            ctor.setAccessible(true);
+            Object rall = ctor.newInstance(RALL_TAB_ID, R_ALL_LABEL, false, readField(popular, "d"), readField(popular, "e"));
+            list.add(popularIndex + 1, rall);
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllFeedHelper", t);
+        }
+    }
+
+    private static Object readField(Object o, String name) throws Exception {
+        Field f = o.getClass().getDeclaredField(name);
+        f.setAccessible(true);
+        return f.get(o);
     }
 
     public static void setReturnToRAllEnabled(boolean enabled) {
@@ -165,7 +233,7 @@ public final class RAllFeedHelper {
             return false;
         }
         String prev = tabId(previousTab);
-        if (prev != null && !POPULAR_TAB_ID.equals(prev)) lastNonRAllTabId = prev;
+        if (prev != null && !isRAllTab(previousTab)) lastNonRAllTabId = prev;
         launchRAll(false);
         return true;
     }
@@ -381,6 +449,7 @@ public final class RAllFeedHelper {
     static boolean isRAllTab(Object tabUiModel) {
         if (tabUiModel == null) return false;
         String id = tabId(tabUiModel);
+        if (isSeparateTabEnabled()) return RALL_TAB_ID.equals(id);
         if (POPULAR_TAB_ID.equals(id)) return true;
         String repr = String.valueOf(tabUiModel);
         return repr.contains(R_ALL_LABEL) || repr.contains("PopularTab");

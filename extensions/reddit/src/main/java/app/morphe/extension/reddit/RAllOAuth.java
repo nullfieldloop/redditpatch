@@ -28,8 +28,8 @@ public final class RAllOAuth {
     public static final String LEGACY_REDIRECT_URI = "redditpatch://oauth";
     public static final String AUTHORIZE_URL = "https://www.reddit.com/api/v1/authorize.compact";
     public static final String ACCESS_TOKEN_URL = "https://www.reddit.com/api/v1/access_token";
-    /** read: listings; identity: verify which account signed in (per-account r/all tokens). */
-    public static final String SCOPE = "read identity";
+    /** read: listings; identity: verify which account signed in (per-account tokens); vote: up/down votes. */
+    public static final String SCOPE = "read identity vote";
     public static final String INSTALLED_CLIENT_GRANT = "https://oauth.reddit.com/grants/installed_client";
 
     /** Browser user agent used for the login WebView only (same as rifpatch's ModifyWebViewPatch). */

@@ -7,7 +7,13 @@
 package app.morphe.patches.reddit.layout.navigation
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.document
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
@@ -177,6 +183,49 @@ val restoreRAllPatch = patch(
                 nop
             """.trimIndent(),
         )
+
+        // Optional separate r/all tab next to Popular: let the helper augment the tab UI model list built by
+        // presenter.n(List<HomePagerScreenTab>): ArrayList<HomePagerScreenTabUiModel>.
+        val buildTabs = pagerPresenter.methods.firstOrNull {
+            it.name == "n" && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/util/List;") &&
+                it.returnType == "Ljava/util/ArrayList;"
+        } ?: throw PatchException("Could not find tab list builder n(List) in $HOME_PAGER_PRESENTER")
+        var hookedCalls = 0
+        fun callsBuildTabs(m: Method) = m.implementation?.instructions?.any { insn ->
+            ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let {
+                it.definingClass == HOME_PAGER_PRESENTER && it.name == buildTabs.name &&
+                    it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/util/List;")
+            } == true
+        } == true
+        val callerTypes = buildList {
+            classDefForEach { cls ->
+                if (cls.type.startsWith("Lcom/reddit/feedslegacy/switcher/impl/homepager/") &&
+                    cls.methods.any(::callsBuildTabs)
+                ) add(cls.type)
+            }
+        }
+        val callers = callerTypes.flatMap { type -> mutableClassDefBy(type).methods.filter(::callsBuildTabs) }
+        for (caller in callers) {
+            val impl = caller.implementation ?: continue
+            val sites = impl.instructions.withIndex().filter { (_, insn) ->
+                (insn.opcode == Opcode.INVOKE_VIRTUAL || insn.opcode == Opcode.INVOKE_VIRTUAL_RANGE) &&
+                    ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let {
+                        it.definingClass == HOME_PAGER_PRESENTER && it.name == buildTabs.name &&
+                            it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/util/List;")
+                    } == true
+            }.map { it.index }
+            for (callIndex in sites.asReversed()) {
+                val next = caller.instructions.elementAt(callIndex + 1)
+                if (next.opcode != Opcode.MOVE_RESULT_OBJECT) continue
+                val register = (next as OneRegisterInstruction).registerA
+                caller.addInstructions(
+                    callIndex + 2,
+                    "invoke-static/range { v$register .. v$register }, $R_ALL_HELPER->augmentTabs(Ljava/lang/Object;)V",
+                )
+                hookedCalls++
+            }
+        }
+        if (hookedCalls == 0) throw PatchException("Could not find callers of tab list builder in $HOME_PAGER_PRESENTER")
 
         // Reopen r/all when Home re-attaches after closing a post that was opened from r/all.
         // HomePagerScreen.U3(View) is onAttach (it calls the presenter's attach()).
