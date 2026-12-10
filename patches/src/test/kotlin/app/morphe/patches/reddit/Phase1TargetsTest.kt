@@ -13,6 +13,8 @@ import app.morphe.patches.reddit.ad.FEED_AD_CONVERTER_B
 import app.morphe.patches.reddit.ad.resolveHideAdsTargets
 import app.morphe.patches.reddit.misc.incognito.ACCOUNT_PICKER_VM
 import app.morphe.patches.reddit.misc.incognito.INCOGNITO_EXIT_USECASE
+import app.morphe.patches.reddit.misc.incognito.INCOGNITO_SESSION_STATE
+import app.morphe.patches.reddit.misc.incognito.resolveIncognitoForegroundCheck
 import app.morphe.patches.reddit.misc.incognito.resolvePersistentIncognitoTargets
 import app.morphe.patches.reddit.misc.tracking.SHARE_LINK_FACTORY
 import app.morphe.patches.reddit.misc.tracking.resolveShareLinkTarget
@@ -30,6 +32,7 @@ class Phase1TargetsTest {
         assertFailsWith<PatchException> { resolveHideAdsTargets(emptyList()) }
         assertFailsWith<PatchException> { resolveShareLinkTarget(emptyList()) }
         assertFailsWith<PatchException> { resolvePersistentIncognitoTargets(emptyList()) }
+        assertFailsWith<PatchException> { resolveIncognitoForegroundCheck(emptyList()) }
 
         // Partial HideAds fixture missing CommentAdViewModel must fail instead of silently succeeding.
         val partialAds = listOf(
@@ -80,6 +83,10 @@ class Phase1TargetsTest {
         val incognitoTargets = resolvePersistentIncognitoTargets(stockClasses)
         assertEquals(ACCOUNT_PICKER_VM, incognitoTargets.toggleMethod.definingClass)
         assertEquals(INCOGNITO_EXIT_USECASE, incognitoTargets.exitMethod.definingClass)
+
+        val foregroundCheck = resolveIncognitoForegroundCheck(stockClasses)
+        assertEquals(INCOGNITO_SESSION_STATE, foregroundCheck.definingClass)
+        assertEquals("d", foregroundCheck.name)
     }
 
     private fun syntheticMethod(owner: String, name: String, params: List<String>, returnType: String) =

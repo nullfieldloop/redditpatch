@@ -26,6 +26,13 @@ internal const val INCOGNITO_HELPER = "Lapp/morphe/extension/reddit/IncognitoPer
 internal const val DEEP_LINK_ACTIVITY = "Lcom/reddit/frontpage/RedditDeepLinkActivity;"
 internal const val SESSION_INTERFACE = "Lcom/reddit/session/Session;"
 
+/**
+ * Reddit's Incognito session state (backed by the "com.reddit.incognito.state" store). Its `d(J)V` runs every
+ * time the app returns to the foreground and ends Incognito when "last_activity" is older than the 30-minute
+ * (or server-flagged 5-minute) timeout, or when the app was swiped away from recents in the meantime.
+ */
+internal const val INCOGNITO_SESSION_STATE = "Lo6r;"
+
 /** Index of `invoke-interface Session->isIncognito()Z` inside [method], or -1. */
 internal fun indexOfIsIncognitoCall(method: Method): Int =
     method.implementation?.instructions?.indexOfFirst { insn ->
@@ -34,6 +41,37 @@ internal fun indexOfIsIncognitoCall(method: Method): Int =
                 it.definingClass == SESSION_INTERFACE && it.name == "isIncognito"
             } == true
     } ?: -1
+
+/** Index of the `move-result` that receives the foreground "exit suppressed" check in [method], or -1. */
+internal fun indexOfForegroundSuppressedResult(method: Method): Int {
+    val insns = method.implementation?.instructions?.toList() ?: return -1
+    val call = insns.indexOfFirst { insn ->
+        insn.opcode == Opcode.INVOKE_VIRTUAL &&
+            ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let {
+                it.definingClass == "Ljava/lang/Boolean;" && it.name == "booleanValue"
+            } == true
+    }
+    if (call < 0 || call + 1 >= insns.size || insns[call + 1].opcode != Opcode.MOVE_RESULT) return -1
+    return call + 1
+}
+
+/** The Incognito foreground check `o6r.d(J)V`: takes a timestamp, reads "last_activity" and decides whether to exit. */
+internal fun resolveIncognitoForegroundCheck(classes: Collection<ClassDef>): Method {
+    val stateClass = classes.firstOrNull { it.type == INCOGNITO_SESSION_STATE }
+        ?: throw PatchException("Missing Incognito session state class: $INCOGNITO_SESSION_STATE")
+    return stateClass.methods.singleOrNull { isIncognitoForegroundCheck(it) }
+        ?: throw PatchException("Expected unique Incognito foreground check d(J)V in $INCOGNITO_SESSION_STATE")
+}
+
+internal fun isIncognitoForegroundCheck(method: Method): Boolean =
+    method.name == "d" &&
+        method.parameterTypes.map(CharSequence::toString) == listOf("J") &&
+        method.returnType == "V" &&
+        method.implementation?.instructions?.any { insn ->
+            insn.opcode == Opcode.CONST_STRING &&
+                (insn as ReferenceInstruction).reference.toString() == "last_activity"
+        } == true &&
+        indexOfForegroundSuppressedResult(method) >= 0
 
 internal data class PersistentIncognitoTargets(
     val toggleMethod: Method,
@@ -62,7 +100,8 @@ internal fun resolvePersistentIncognitoTargets(classes: Collection<ClassDef>): P
 @Suppress("unused")
 val persistentIncognitoPatch = patch(
     name = "Persistent anonymous browsing",
-    description = "Keeps Anonymous (Incognito) browsing enabled across backgrounding and timeouts until explicitly turned off.",
+    description = "Keeps Anonymous (Incognito) browsing on until you turn it off: no 30-minute inactivity timeout, " +
+        "no exit when the app is swiped away or restarted, and no exit when opening links.",
     default = true,
 ) {
     compatibleWith(AppCompatibility.Reddit)
@@ -84,7 +123,25 @@ val persistentIncognitoPatch = patch(
             """.trimIndent(),
         )
 
-        // Guard automatic incognito exit use-case unless the user explicitly requested it.
+        // Reddit's foreground check o6r.d(J) is what actually ends Incognito: after 30 minutes in the background
+        // (5 with a server flag) it posts an "incognito timeout" session exit, and after the app was swiped away
+        // it posts an "app closed" exit. Both are skipped when the "suppressed" check is true, which also refreshes
+        // "last_activity", so feed that check through the helper.
+        val stateClass = mutableClassDefBy(INCOGNITO_SESSION_STATE)
+        val foregroundCheck = stateClass.methods.singleOrNull { isIncognitoForegroundCheck(it) }
+            ?: throw PatchException("Could not find Incognito foreground check d(J)V in $INCOGNITO_SESSION_STATE")
+        val suppressedIndex = indexOfForegroundSuppressedResult(foregroundCheck)
+        val suppressedReg = (foregroundCheck.instructions.elementAt(suppressedIndex) as OneRegisterInstruction).registerA
+        foregroundCheck.addInstructions(
+            suppressedIndex + 1,
+            """
+                invoke-static { v$suppressedReg }, $INCOGNITO_HELPER->keepIncognitoOnForeground(Z)Z
+                move-result v$suppressedReg
+            """.trimIndent(),
+        )
+
+        // RedditIncognitoLongPressRecorder.onAccountSwitcherOpened: only records the long-press NUX tip, skipped
+        // while the user is in persistent Incognito.
         val exitUseCase = mutableClassDefBy(INCOGNITO_EXIT_USECASE)
         val exitMethod = exitUseCase.methods.firstOrNull {
             it.name == "a" && it.parameterTypes.isEmpty() && it.returnType == "V"

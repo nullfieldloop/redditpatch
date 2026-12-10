@@ -53,4 +53,20 @@ public class IncognitoPersistenceHelperTest {
         IncognitoPersistenceHelper.setPersistenceEnabled(true);
         IncognitoPersistenceHelper.markExplicitExit();
     }
+
+    @Test
+    public void foregroundCheckKeepsIncognitoOnlyWhenPersistent() {
+        IncognitoPersistenceHelper.setPersistenceEnabled(true);
+        IncognitoPersistenceHelper.setUserIncognitoEnabled(false);
+        // Persistent: Reddit's timeout / swiped-away exit is always suppressed and the flag is restored.
+        assertTrue(IncognitoPersistenceHelper.keepIncognitoOnForeground(false));
+        assertTrue(IncognitoPersistenceHelper.shouldBlockAutoExit());
+
+        // Persistence off: Reddit's own decision passes through unchanged.
+        IncognitoPersistenceHelper.setPersistenceEnabled(false);
+        assertFalse(IncognitoPersistenceHelper.keepIncognitoOnForeground(false));
+        assertTrue(IncognitoPersistenceHelper.keepIncognitoOnForeground(true));
+        IncognitoPersistenceHelper.setPersistenceEnabled(true);
+        IncognitoPersistenceHelper.markExplicitExit();
+    }
 }

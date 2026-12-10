@@ -62,7 +62,7 @@ Stacked with the official Morphe patches:
 ```bash
 java -jar morphe-desktop.jar patch \
   --patches=https://github.com/MorpheApp/morphe-patches \
-  --patches=patches/build/libs/patches-1.0.0.mpp \
+  --patches=patches/build/libs/patches-1.0.1.mpp \
   -o reddit-patched.apk \
   com.reddit.frontpage_2026.49.0.apkm
 ```
@@ -71,7 +71,7 @@ On its own:
 
 ```bash
 java -jar morphe-desktop.jar patch \
-  --patches=patches/build/libs/patches-1.0.0.mpp \
+  --patches=patches/build/libs/patches-1.0.1.mpp \
   -o reddit-patched.apk \
   com.reddit.frontpage_2026.49.0.apkm
 ```
