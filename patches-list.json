@@ -285,7 +285,7 @@
     },
     {
       "name": "Morphe settings",
-      "description": "Adds an in-app Morphe Settings screen with runtime toggles and a crash/exception log viewer.",
+      "description": "Adds a redditpatch page with every runtime toggle and a crash log viewer, inside Morphe settings when MorpheApp/morphe-patches is applied, otherwise as its own screen.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -366,7 +366,7 @@
     },
     {
       "name": "Restore r/all feed",
-      "description": "Forces the Popular/All home pager tab to always be shown, allows it as a landing tab, and surfaces it as r/all.",
+      "description": "Brings back a real r/all: a RIF-style feed with per-account sign-in, voting, comments, images, GIFs, videos, user profiles and Incognito support, opened from the Popular tab (or its own tab).",
       "default": true,
       "category": null,
       "compatiblePackages": [
