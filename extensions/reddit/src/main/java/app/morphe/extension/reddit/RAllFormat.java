@@ -48,6 +48,16 @@ public final class RAllFormat {
     public static String buildListingUrl(String baseUrl, String path, String sort, String time, String after) {
         StringBuilder sb = new StringBuilder();
         String p = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
+        if (p.startsWith("/user/")) {
+            // User listings take the sort as a parameter and have no "rising".
+            String s = "new".equals(sort) || "top".equals(sort) || "controversial".equals(sort) ? sort : "hot";
+            sb.append(baseUrl).append(p).append(".json?raw_json=1&limit=25&sr_detail=1&sort=").append(s);
+            if (time != null && !time.isEmpty() && ("top".equals(s) || "controversial".equals(s))) {
+                sb.append("&t=").append(time);
+            }
+            if (after != null && !after.isEmpty()) sb.append("&after=").append(after);
+            return sb.toString();
+        }
         sb.append(baseUrl).append(p).append("/").append(sort).append(".json?raw_json=1&limit=25&sr_detail=1");
         if (time != null && !time.isEmpty() && ("top".equals(sort) || "controversial".equals(sort))) {
             sb.append("&t=").append(time);
@@ -97,6 +107,12 @@ public final class RAllFormat {
     public static String pathTitle(String path) {
         if (path == null || path.isEmpty()) return "r/all";
         String p = path.startsWith("/") ? path.substring(1) : path;
-        return p.endsWith("/") ? p.substring(0, p.length() - 1) : p;
+        p = p.endsWith("/") ? p.substring(0, p.length() - 1) : p;
+        if (p.startsWith("user/")) {
+            String rest = p.substring(5);
+            int slash = rest.indexOf('/');
+            return "u/" + (slash >= 0 ? rest.substring(0, slash) : rest);
+        }
+        return p;
     }
 }

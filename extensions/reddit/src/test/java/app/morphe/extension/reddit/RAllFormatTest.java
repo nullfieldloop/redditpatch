@@ -37,4 +37,14 @@ public class RAllFormatTest {
         assertEquals("Top · This Week", RAllFormat.sortLabel("top", "week"));
         assertEquals("Hot", RAllFormat.sortLabel("hot", "week"));
     }
+
+    @Test
+    public void userListingsUseSortParameter() {
+        assertEquals("https://oauth.reddit.com/user/spez/submitted.json?raw_json=1&limit=25&sr_detail=1&sort=top&t=week",
+            RAllFormat.buildListingUrl("https://oauth.reddit.com", "/user/spez/submitted", "top", "week", null));
+        assertEquals("https://oauth.reddit.com/user/spez/submitted.json?raw_json=1&limit=25&sr_detail=1&sort=hot",
+            RAllFormat.buildListingUrl("https://oauth.reddit.com", "/user/spez/submitted", "rising", "day", null));
+        assertEquals("u/spez", RAllFormat.pathTitle("/user/spez/submitted"));
+        assertEquals("r/pics", RAllFormat.pathTitle("/r/pics"));
+    }
 }

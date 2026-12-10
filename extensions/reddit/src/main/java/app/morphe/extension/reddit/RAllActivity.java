@@ -15,9 +15,12 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.ImageDecoder;
 import android.graphics.Insets;
 import android.graphics.Typeface;
+import android.graphics.drawable.AnimatedImageDrawable;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -27,9 +30,12 @@ import android.text.Editable;
 import android.text.Html;
 import android.text.InputType;
 import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.TextPaint;
 import android.text.TextWatcher;
-import android.text.style.ForegroundColorSpan;
-import android.text.style.StyleSpan;
+import android.text.style.ClickableSpan;
+import android.text.style.ImageSpan;
+import android.text.style.URLSpan;
 import android.text.TextUtils;
 import android.text.method.LinkMovementMethod;
 import android.util.Base64;
@@ -71,6 +77,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -83,6 +90,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Native r/all feed Activity styled after the official Reddit app, backed by Reddit's OAuth2 API
@@ -225,6 +234,10 @@ public final class RAllActivity extends Activity {
         public String videoFallback;   // progressive MP4 (may lack audio)
         public boolean isGif;
         public List<String> galleryUrls;
+        /** Animated GIF to show for link posts without a Reddit video (giphy, i.redd.it/*.gif, …). */
+        public String gifUrl;
+        /** Images / GIFs embedded in a text post. */
+        public List<RAllMediaLinks.Media> inlineMedia;
     }
 
     public static final class PageResult {
@@ -328,10 +341,14 @@ public final class RAllActivity extends Activity {
         });
         listView.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override
-            public void onScrollStateChanged(AbsListView view, int scrollState) {}
+            public void onScrollStateChanged(AbsListView view, int scrollState) {
+                if (scrollState == SCROLL_STATE_TOUCH_SCROLL) userScrolling = true;
+                else if (scrollState == SCROLL_STATE_IDLE) userScrolling = false;
+            }
 
             @Override
             public void onScroll(AbsListView view, int first, int visible, int total) {
+                trackForwardScroll(view, first);
                 if (!loading && !loadFailed && afterToken != null && total > 0 && first + visible >= total - 5) {
                     loadPage(false);
                 }
@@ -1534,7 +1551,43 @@ public final class RAllActivity extends Activity {
             JSONObject parent = xposts == null ? null : xposts.optJSONObject(0);
             if (parent != null) parseMedia(parent, p);
         }
+        parseLinkMedia(post, p);
+        if (p.isSelf) {
+            p.inlineMedia = RAllComments.inlineMedia(p.isGallery ? null : post.optJSONObject("media_metadata"), p.selftext);
+        }
         return p;
+    }
+
+    /**
+     * Link posts whose URL is itself media (giphy, imgur, i.redd.it / preview.redd.it GIFs and images) and that
+     * Reddit gave no video for: show the GIF / looping MP4 / image instead of a bare link.
+     */
+    private static void parseLinkMedia(JSONObject post, PostItem p) {
+        if (p.isSelf || p.isGallery || (p.isVideo && (p.videoUrl != null || p.videoFallback != null))) return;
+        RAllMediaLinks.Media m = RAllMediaLinks.fromLink(p.url);
+        JSONObject media = post.optJSONObject("secure_media");
+        if (media == null) media = post.optJSONObject("media");
+        JSONObject oembed = media == null ? null : media.optJSONObject("oembed");
+        if (m == null && oembed != null) {
+            m = RAllMediaLinks.fromLink(oembed.optString("thumbnail_url", ""));
+        }
+        if (m == null) return;
+        if (m.animated) {
+            if (m.url != null) {
+                p.gifUrl = m.url;
+            } else if (m.mp4 != null) {
+                p.videoFallback = m.mp4;
+                p.isVideo = true;
+                p.isGif = true;
+            }
+        }
+        if (p.previewUrl == null) {
+            p.previewUrl = m.poster != null ? m.poster : m.url;
+            int w = oembed == null ? 0 : oembed.optInt("thumbnail_width", oembed.optInt("width", 0));
+            int h = oembed == null ? 0 : oembed.optInt("thumbnail_height", oembed.optInt("height", 0));
+            p.previewW = w > 0 && h > 0 ? w : 4;
+            p.previewH = w > 0 && h > 0 ? h : 3;
+        }
     }
 
     /** Extracts playable video and gallery URLs. */
@@ -1740,6 +1793,8 @@ public final class RAllActivity extends Activity {
         RAllUi.ActionPill share;
         /** Post view: an inline player/gallery lives in {@link #media}; keep it shown across re-binds. */
         boolean inlineMedia;
+        /** Images / GIFs embedded in a text post (post view only). */
+        LinearLayout inlineBox;
     }
 
     private View buildRow() {
@@ -1821,6 +1876,10 @@ public final class RAllActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bodyLp.topMargin = dp(6);
         textCol.addView(h.body, bodyLp);
+        h.inlineBox = new LinearLayout(this);
+        h.inlineBox.setOrientation(LinearLayout.VERTICAL);
+        h.inlineBox.setVisibility(View.GONE);
+        textCol.addView(h.inlineBox);
 
         LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         colLp.topMargin = dp(8);
@@ -1907,9 +1966,21 @@ public final class RAllActivity extends Activity {
         h.subLetter.setBackground(letterBg);
         loadImage(h.subIcon, item.subredditIcon, dp(24));
 
-        h.header.setText("r/" + item.subreddit + " • " + RAllFormat.timeAgo(item.createdUtc, now)
-            + (detail && !TextUtils.isEmpty(item.author) ? " • u/" + item.author : ""));
-        h.header.setOnClickListener(v -> openSubreddit(item));
+        if (detail) {
+            SpannableStringBuilder hb = new SpannableStringBuilder();
+            appendLink(hb, "r/" + item.subreddit, C_TEXT, true, () -> openSubreddit(item));
+            hb.append(" • ").append(RAllFormat.timeAgo(item.createdUtc, now));
+            if (!TextUtils.isEmpty(item.author)) {
+                hb.append(" • ");
+                appendLink(hb, "u/" + item.author, RAllUi.LINK, false, () -> openUser(item.author));
+            }
+            h.header.setText(hb);
+            h.header.setMovementMethod(LinkMovementMethod.getInstance());
+            h.header.setOnClickListener(null);
+        } else {
+            h.header.setText("r/" + item.subreddit + " • " + RAllFormat.timeAgo(item.createdUtc, now));
+            h.header.setOnClickListener(v -> openSubreddit(item));
+        }
         h.tags.removeAllViews();
         if (item.over18) addTag(h, "NSFW", C_NSFW);
         if (item.spoiler) addTag(h, "SPOILER", Color.parseColor("#3C4A52"));
@@ -1926,7 +1997,7 @@ public final class RAllActivity extends Activity {
         if (showBody && detail) {
             h.body.setMaxLines(Integer.MAX_VALUE);
             h.body.setTextColor(C_TEXT);
-            h.body.setText(renderHtml(item.selftextHtml, item.selftext));
+            h.body.setText(renderBody(item.selftextHtml, item.selftext, item.inlineMedia));
             h.body.setMovementMethod(LinkMovementMethod.getInstance());
         } else if (showBody) {
             h.body.setMaxLines(3);
@@ -1971,12 +2042,14 @@ public final class RAllActivity extends Activity {
             } else {
                 h.mediaOverlay.setVisibility(View.GONE);
                 h.media.setOnClickListener(v -> {
-                    if (detail || item.isVideo || item.isGallery || isImagePost(item)) openMedia(item);
+                    if (detail || item.isVideo || item.isGallery || item.gifUrl != null || isImagePost(item)) {
+                        openMedia(item);
+                    }
                     else openPost(item);
                 });
                 loadImage(h.mediaImage, item.previewUrl, width);
             }
-            String label = item.isVideo ? (item.isGif ? "GIF" : "▶  Video")
+            String label = item.gifUrl != null ? "GIF" : item.isVideo ? (item.isGif ? "GIF" : "▶  Video")
                 : item.isGallery ? "1 / " + (item.galleryUrls == null ? "?" : item.galleryUrls.size())
                 : (item.domain.startsWith("i.") || item.domain.startsWith("self.")) ? null : item.domain;
             h.mediaLabel.setVisibility(label == null ? View.GONE : View.VISIBLE);
@@ -1986,6 +2059,8 @@ public final class RAllActivity extends Activity {
             h.media.setVisibility(View.GONE);
         }
 
+        if (detail) bindInlineMedia(h.inlineBox, item.inlineMedia, screenWidth - dp(32), item.title);
+        else h.inlineBox.setVisibility(View.GONE);
         if (h.inlineMedia) {
             h.media.setVisibility(View.VISIBLE);
             h.thumb.setVisibility(View.GONE);
@@ -2136,8 +2211,36 @@ public final class RAllActivity extends Activity {
         forwardPill = pillView;
     }
 
+    /** Distance scrolled by the user since the forward pill appeared, in px. */
+    private int forwardScrolled;
+    private int lastScrollFirst = -1;
+    private int lastScrollTop;
+    private boolean userScrolling;
+
+    /**
+     * Dismisses the forward pill once the user has scrolled the set distance (Settings → redditpatch);
+     * programmatic jumps (refresh, title tap, restoring a position) don't count.
+     */
+    private void trackForwardScroll(AbsListView view, int first) {
+        View top = view.getChildAt(0);
+        if (top == null) return;
+        int topY = top.getTop();
+        if (forwardSnapshot != null && userScrolling && lastScrollFirst >= 0
+            && RAllFeedHelper.isHideForwardOnScrollEnabled()) {
+            int delta = first == lastScrollFirst ? topY - lastScrollTop
+                : (first - lastScrollFirst) * Math.max(top.getHeight(), 1) + (lastScrollTop - topY);
+            forwardScrolled += Math.abs(delta);
+            if (forwardScrolled >= dp(RAllFeedHelper.getForwardHideScrollDp())) hideForwardPill();
+        }
+        lastScrollFirst = first;
+        lastScrollTop = topY;
+    }
+
     private void showForwardPill() {
         if (forwardPill == null) return;
+        forwardScrolled = 0;
+        userScrolling = false;
+        lastScrollFirst = -1;
         forwardPill.setVisibility(View.VISIBLE);
         forwardPill.bringToFront();
     }
@@ -2416,10 +2519,12 @@ public final class RAllActivity extends Activity {
     private boolean isImagePost(PostItem p) {
         if (p.isSelf || p.isVideo || p.isGallery) return false;
         String u = p.url == null ? "" : p.url.toLowerCase(Locale.US);
-        return p.domain.startsWith("i.") || u.matches(".*\\.(jpe?g|png|gif|webp)(\\?.*)?$");
+        return p.domain.startsWith("i.") || u.matches(".*\\.(jpe?g|png|gif|webp)(\\?.*)?$")
+            || RAllMediaLinks.fromLink(p.url) != null;
     }
 
     private String fullImageUrl(PostItem item) {
+        if (item.url != null && RAllMediaLinks.isGif(item.url)) return item.url;
         return item.url != null && item.url.matches("(?i).*\\.(jpe?g|png|webp)(\\?.*)?$") ? item.url : item.previewUrl;
     }
 
@@ -2429,9 +2534,9 @@ public final class RAllActivity extends Activity {
             showVideo(item, 0, false);
         } else if (item.isGallery && item.galleryUrls != null && !item.galleryUrls.isEmpty()) {
             showImageViewer(item.galleryUrls, 0, item.title);
-        } else if (isImagePost(item)) {
+        } else if (item.gifUrl != null || isImagePost(item)) {
             List<String> one = new ArrayList<>();
-            one.add(fullImageUrl(item));
+            one.add(item.gifUrl != null ? item.gifUrl : fullImageUrl(item));
             showImageViewer(one, 0, item.title);
         } else if (!item.isSelf && !TextUtils.isEmpty(item.url) && !item.url.contains("reddit.com/")) {
             try {
@@ -2445,7 +2550,8 @@ public final class RAllActivity extends Activity {
     }
 
     private void showImageViewer(List<String> urls, int index, String title) {
-        pushOverlay(new RAllImageViewer(this, urls, index, title, this::loadImage, this::popOverlay));
+        pushOverlay(new RAllImageViewer(this, urls, index, title, (v, u, w) -> loadAny(v, u, w, true),
+            this::popOverlay));
     }
 
     /** Full-screen player with Reddit's chrome: title bar on top, vote / comments / share below. */
@@ -2705,6 +2811,7 @@ public final class RAllActivity extends Activity {
         TextView meta;
         TextView body;
         LinearLayout actions;
+        LinearLayout mediaBox;
         RAllUi.VoteBar vote;
         RAllUi.ActionPill reply;
     }
@@ -2734,6 +2841,11 @@ public final class RAllActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bodyLp.topMargin = dp(4);
         col.addView(h.body, bodyLp);
+        h.mediaBox = new LinearLayout(this);
+        h.mediaBox.setOrientation(LinearLayout.VERTICAL);
+        h.mediaBox.setVisibility(View.GONE);
+        col.addView(h.mediaBox);
+        h.meta.setMovementMethod(LinkMovementMethod.getInstance());
         h.actions = new LinearLayout(this);
         h.actions.setOrientation(LinearLayout.HORIZONTAL);
         h.actions.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
@@ -2761,6 +2873,9 @@ public final class RAllActivity extends Activity {
         h.bar.setBackgroundColor(c.depth == 0 ? Color.TRANSPARENT : DEPTH_COLORS[(c.depth - 1) % DEPTH_COLORS.length]);
 
         if (c.isMore) {
+            stopAnimations(h.mediaBox);
+            h.mediaBox.removeAllViews();
+            h.mediaBox.setVisibility(View.GONE);
             h.meta.setVisibility(View.GONE);
             h.body.setTextColor(RAllUi.LINK);
             h.body.setText(c.moreCount > 0 ? "View " + c.moreCount + " more replies in Reddit" : "Continue thread in Reddit");
@@ -2773,9 +2888,7 @@ public final class RAllActivity extends Activity {
         long now = System.currentTimeMillis() / 1000L;
         h.meta.setVisibility(View.VISIBLE);
         SpannableStringBuilder meta = new SpannableStringBuilder();
-        meta.append(c.author);
-        meta.setSpan(new StyleSpan(Typeface.BOLD), 0, meta.length(), 0);
-        meta.setSpan(new ForegroundColorSpan(c.submitter ? RAllUi.LINK : C_TEXT), 0, meta.length(), 0);
+        appendLink(meta, c.author, c.submitter ? RAllUi.LINK : C_TEXT, true, () -> openUser(c.author));
         if (c.submitter) meta.append("  OP");
         meta.append(" • ").append(RAllFormat.timeAgo(c.createdUtc, now));
         if (c.stickied) meta.append(" • pinned");
@@ -2788,11 +2901,20 @@ public final class RAllActivity extends Activity {
         h.meta.setText(meta);
         h.body.setTextColor(C_TEXT);
         h.body.setVisibility(c.collapsed ? View.GONE : View.VISIBLE);
-        h.body.setText(renderHtml(c.bodyHtml, c.body));
+        h.body.setText(renderBody(c.bodyHtml, c.body, c.media));
+        if (c.collapsed) {
+            stopAnimations(h.mediaBox);
+            h.mediaBox.removeAllViews();
+            h.mediaBox.setVisibility(View.GONE);
+        } else {
+            int indent = dp(12) * Math.min(c.depth, 8) + dp(12 + 2 + 10 + 8);
+            bindInlineMedia(h.mediaBox, c.media, Math.min(screenWidth - indent, dp(320)), "Comment by u/" + c.author);
+        }
         h.actions.setVisibility(c.collapsed ? View.GONE : View.VISIBLE);
         h.vote.bind(c.score, c.likes, c.scoreHidden, dir -> voteComment(c, dir, recompute));
         h.reply.setOnClickListener(v -> replies.start(c));
         View.OnClickListener toggle = v -> {
+            if (consumedBySpan()) return;
             c.collapsed = !c.collapsed;
             recompute.run();
         };
@@ -2811,6 +2933,351 @@ public final class RAllActivity extends Activity {
         } catch (Throwable t) {
             return fallback == null ? "" : fallback;
         }
+    }
+
+    // endregion
+
+    // region Inline media, GIFs & links
+
+    private final LruCache<String, byte[]> gifCache = new LruCache<String, byte[]>(16 * 1024 * 1024) {
+        @Override
+        protected int sizeOf(String key, byte[] value) {
+            return value.length;
+        }
+    };
+
+    /** Loads a still image, or an animated GIF (via ImageDecoder) when the URL is a GIF. */
+    private void loadAny(ImageView view, String url, int targetWidth, boolean autoStart) {
+        if (url != null && RAllMediaLinks.isGif(url)) loadAnimated(view, url, targetWidth, autoStart);
+        else loadImage(view, url, targetWidth);
+    }
+
+    private void loadAnimated(ImageView view, String url, int targetWidth, boolean autoStart) {
+        view.setTag(url);
+        view.setImageDrawable(null);
+        imageExecutor.execute(() -> {
+            try {
+                byte[] bytes = gifCache.get(url);
+                if (bytes == null) {
+                    bytes = downloadBytes(url, 20 * 1024 * 1024);
+                    if (bytes == null) return;
+                    gifCache.put(url, bytes);
+                }
+                Drawable d = ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(bytes)),
+                    (decoder, info, src) -> {
+                        int w = info.getSize().getWidth();
+                        int h = info.getSize().getHeight();
+                        if (targetWidth > 0 && w > targetWidth) {
+                            decoder.setTargetSize(targetWidth, Math.max(1, Math.round(h * (targetWidth / (float) w))));
+                        }
+                    });
+                mainHandler.post(() -> {
+                    if (!url.equals(view.getTag())) return;
+                    view.setImageDrawable(d);
+                    if (d instanceof AnimatedImageDrawable) {
+                        AnimatedImageDrawable a = (AnimatedImageDrawable) d;
+                        a.setRepeatCount(AnimatedImageDrawable.REPEAT_INFINITE);
+                        if (autoStart) a.start();
+                    }
+                });
+            } catch (Throwable t) {
+                // Not decodable as an animation: fall back to a still frame.
+                mainHandler.post(() -> {
+                    if (url.equals(view.getTag())) loadImage(view, url, targetWidth);
+                });
+            }
+        });
+    }
+
+    private static byte[] downloadBytes(String url, int maxBytes) {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(20000);
+            conn.setRequestProperty("User-Agent", RAllOAuth.WEBVIEW_USER_AGENT);
+            if (conn.getResponseCode() != 200) return null;
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (InputStream in = conn.getInputStream()) {
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    if (out.size() > maxBytes) return null;
+                }
+            }
+            return out.toByteArray();
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private static void stopAnimations(ViewGroup box) {
+        for (int i = 0; i < box.getChildCount(); i++) {
+            View c = box.getChildAt(i);
+            if (c instanceof ImageView && ((ImageView) c).getDrawable() instanceof AnimatedImageDrawable) {
+                ((AnimatedImageDrawable) ((ImageView) c).getDrawable()).stop();
+            } else if (c instanceof ViewGroup) {
+                stopAnimations((ViewGroup) c);
+            }
+        }
+    }
+
+    /** Fills {@code box} with the embedded images / GIFs; tap a still to zoom, tap a GIF to play/pause. */
+    private void bindInlineMedia(LinearLayout box, List<RAllMediaLinks.Media> media, int maxWidth, String title) {
+        stopAnimations(box);
+        box.removeAllViews();
+        if (media == null || media.isEmpty() || !RAllFeedHelper.isInlineMediaEnabled()) {
+            box.setVisibility(View.GONE);
+            return;
+        }
+        box.setVisibility(View.VISIBLE);
+        final List<String> stills = new ArrayList<>();
+        for (RAllMediaLinks.Media m : media) if (!m.animated && m.url != null) stills.add(m.url);
+        boolean autoplay = RAllFeedHelper.isGifAutoplayEnabled();
+        for (RAllMediaLinks.Media m : media) {
+            FrameLayout frame = new FrameLayout(this);
+            frame.setBackground(RAllUi.rounded(this, C_MEDIA_BG, 10));
+            frame.setClipToOutline(true);
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            int w = maxWidth;
+            int h;
+            if (m.width > 0 && m.height > 0) {
+                h = Math.round(w * (m.height / (float) m.width));
+                if (h > dp(320)) {
+                    h = dp(320);
+                    w = Math.min(maxWidth, Math.round(h * (m.width / (float) m.height)));
+                }
+            } else {
+                h = dp(220);
+            }
+            frame.addView(iv, new FrameLayout.LayoutParams(w, h));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
+            lp.topMargin = dp(8);
+            box.addView(frame, lp);
+
+            if (!m.animated) {
+                loadImage(iv, m.url, w);
+                frame.setOnClickListener(v -> showImageViewer(stills, Math.max(0, stills.indexOf(m.url)), title));
+                continue;
+            }
+            TextView badge = RAllUi.text(this, 11, Color.WHITE, true);
+            badge.setText("GIF");
+            badge.setPadding(dp(8), dp(2), dp(8), dp(2));
+            badge.setBackground(RAllUi.pill(this, RAllUi.SCRIM));
+            FrameLayout.LayoutParams bLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
+            bLp.setMargins(dp(8), 0, 0, dp(8));
+            frame.addView(badge, bLp);
+            ImageView play = RAllUi.icon(this, RAllUi.Icon.PLAY, Color.WHITE);
+            play.setPadding(dp(12), dp(12), dp(12), dp(12));
+            play.setBackground(RAllUi.circle(RAllUi.SCRIM));
+            frame.addView(play, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER));
+            if (m.url != null) {
+                loadAnimated(iv, m.url, w, autoplay);
+                play.setVisibility(autoplay ? View.GONE : View.VISIBLE);
+                frame.setOnClickListener(v -> {
+                    if (iv.getDrawable() instanceof AnimatedImageDrawable) {
+                        AnimatedImageDrawable a = (AnimatedImageDrawable) iv.getDrawable();
+                        if (a.isRunning()) a.stop();
+                        else a.start();
+                        play.setVisibility(a.isRunning() ? View.GONE : View.VISIBLE);
+                    }
+                });
+            } else {
+                // MP4-only (imgur .gifv): show the poster, play full screen on tap.
+                loadImage(iv, m.poster, w);
+                frame.setOnClickListener(v -> showLoopingVideo(m.mp4, m.poster, title));
+            }
+        }
+    }
+
+    /** Full-screen looping, silent player for GIF-style MP4s. */
+    private void showLoopingVideo(String mp4, String poster, String title) {
+        PostItem p = new PostItem();
+        p.title = title == null ? "" : title;
+        p.videoFallback = mp4;
+        p.previewUrl = poster;
+        p.isVideo = true;
+        p.isGif = true;
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.BLACK);
+        RAllVideoPlayer player = new RAllVideoPlayer(this, null, mp4, true, true, this::loadImage, poster);
+        overlay.addView(player, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        LinearLayout top = RAllUi.topBar(this, RAllUi.Icon.CLOSE, p.title, v -> popOverlay(), Color.TRANSPARENT);
+        overlay.addView(top, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        player.setListener(new RAllVideoPlayer.Listener() {
+            @Override public void onFullscreen(RAllVideoPlayer pl) {
+                popOverlay();
+            }
+
+            @Override public void onControlsVisible(boolean visible) {
+                top.animate().alpha(visible ? 1f : 0f).setDuration(150).start();
+            }
+        });
+        pushOverlay(overlay);
+        player.play(0);
+    }
+
+    /**
+     * Renders Reddit body HTML: removes links that are shown as inline media, and routes links to
+     * subreddits / users / media inside r/all (other links open normally).
+     */
+    private CharSequence renderBody(String html, String fallback, List<RAllMediaLinks.Media> shown) {
+        CharSequence base = renderHtml(html, fallback);
+        SpannableStringBuilder sb = new SpannableStringBuilder(base);
+        // <img> becomes an "object replacement" box in TextView; the media is rendered separately.
+        ImageSpan[] images = sb.getSpans(0, sb.length(), ImageSpan.class);
+        for (int i = images.length - 1; i >= 0; i--) {
+            int st = sb.getSpanStart(images[i]);
+            int en = sb.getSpanEnd(images[i]);
+            sb.removeSpan(images[i]);
+            if (st >= 0 && en > st) sb.delete(st, en);
+        }
+        boolean stripMedia = shown != null && !shown.isEmpty() && RAllFeedHelper.isInlineMediaEnabled();
+        URLSpan[] spans = sb.getSpans(0, sb.length(), URLSpan.class);
+        for (int i = spans.length - 1; i >= 0; i--) {
+            URLSpan span = spans[i];
+            String href = span.getURL();
+            int start = sb.getSpanStart(span);
+            int end = sb.getSpanEnd(span);
+            sb.removeSpan(span);
+            if (stripMedia) {
+                String key = RAllMediaLinks.keyOf(absoluteUrl(href));
+                String text = sb.subSequence(start, end).toString().trim();
+                boolean placeholder = text.isEmpty() || text.startsWith("http") || text.equalsIgnoreCase("gif")
+                    || text.equalsIgnoreCase("image") || text.startsWith("<image") || text.startsWith("giphy");
+                if (placeholder && RAllMediaLinks.containsKey(shown, key)) {
+                    sb.delete(start, end);
+                    continue;
+                }
+            }
+            sb.setSpan(new ClickableSpan() {
+                @Override
+                public void onClick(View widget) {
+                    lastSpanClickMs = System.currentTimeMillis();
+                    handleLink(href);
+                }
+
+                @Override
+                public void updateDrawState(TextPaint ds) {
+                    ds.setColor(RAllUi.LINK);
+                    ds.setUnderlineText(false);
+                }
+            }, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        // Tidy blank lines left behind by removed media links.
+        String s = sb.toString();
+        int end = s.length();
+        while (end > 0 && Character.isWhitespace(s.charAt(end - 1))) end--;
+        int start = 0;
+        while (start < end && Character.isWhitespace(s.charAt(start))) start++;
+        return sb.subSequence(start, end);
+    }
+
+    private long lastSpanClickMs;
+
+    /** True right after a link inside a row was tapped, so the row's own click (collapse/open) is skipped. */
+    private boolean consumedBySpan() {
+        return System.currentTimeMillis() - lastSpanClickMs < 500;
+    }
+
+    private static String absoluteUrl(String href) {
+        if (href == null) return "";
+        if (href.startsWith("//")) return "https:" + href;
+        if (href.startsWith("/")) return "https://www.reddit.com" + href;
+        return href;
+    }
+
+    private static final Pattern SUB_LINK = Pattern.compile(
+        "(?i)^https?://(?:(?:www|old|new|np)\\.)?reddit\\.com/r/([A-Za-z0-9_]+)/?(?:\\?.*)?$");
+    private static final Pattern USER_LINK = Pattern.compile(
+        "(?i)^https?://(?:(?:www|old|new|np)\\.)?reddit\\.com/(?:u|user)/([A-Za-z0-9_-]+)/?(?:\\?.*)?$");
+
+    private void handleLink(String href) {
+        String url = absoluteUrl(href);
+        Matcher m = SUB_LINK.matcher(url);
+        if (m.matches()) {
+            openSubredditByName(m.group(1));
+            return;
+        }
+        m = USER_LINK.matcher(url);
+        if (m.matches()) {
+            openUser(m.group(1));
+            return;
+        }
+        RAllMediaLinks.Media media = RAllMediaLinks.fromLink(url);
+        if (media != null) {
+            if (media.url != null) {
+                List<String> one = new ArrayList<>();
+                one.add(media.url);
+                showImageViewer(one, 0, "");
+            } else {
+                showLoopingVideo(media.mp4, media.poster, "");
+            }
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            if (url.contains("reddit.com/") || url.contains("redd.it/")) {
+                intent.setPackage(getPackageName());
+                saveToCache();
+                RAllFeedHelper.markOpeningFromRAll();
+            }
+            startActivity(intent);
+        } catch (Throwable t) {
+            Toast.makeText(this, "No app can open this link", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void openSubredditByName(String name) {
+        PostItem p = new PostItem();
+        p.subreddit = name;
+        openSubreddit(p);
+    }
+
+    /** Opens a user's posts inside r/all (or their profile in Reddit when that's switched off). */
+    private void openUser(String name) {
+        if (TextUtils.isEmpty(name) || "[deleted]".equals(name)) return;
+        if (RAllFeedHelper.isOpenPostsInsideEnabled() && RAllFeedHelper.isProfilesInsideEnabled()) {
+            while (!overlays.isEmpty()) popOverlay(true);
+            navigateTo("/user/" + name + "/submitted");
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.reddit.com/user/" + name + "/"));
+            intent.setPackage(getPackageName());
+            saveToCache();
+            RAllFeedHelper.markOpeningFromRAll();
+            startActivity(intent);
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllActivity", t);
+        }
+    }
+
+    /** "label" styled as a tappable link inside a TextView that uses LinkMovementMethod. */
+    private void appendLink(SpannableStringBuilder sb, String label, int color, boolean bold, Runnable action) {
+        int start = sb.length();
+        sb.append(label);
+        sb.setSpan(new ClickableSpan() {
+            @Override
+            public void onClick(View widget) {
+                lastSpanClickMs = System.currentTimeMillis();
+                action.run();
+            }
+
+            @Override
+            public void updateDrawState(TextPaint ds) {
+                ds.setColor(color);
+                ds.setUnderlineText(false);
+                if (bold) ds.setFakeBoldText(true);
+            }
+        }, start, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     // endregion
