@@ -195,6 +195,14 @@ public final class RAllFeedHelper {
     public static boolean isSubredditFilterEnabled() { return flag(KEY_SUBREDDIT_FILTER_ENABLED, true); }
     public static void setSubredditFilterEnabled(boolean v) { setFlag(KEY_SUBREDDIT_FILTER_ENABLED, v); }
 
+    /** Also hide filtered subreddits in Reddit's own Home and Popular feeds. */
+    public static boolean isMainFeedSubredditFilterEnabled() {
+        return flag(FeedSubredditFilter.KEY_MAIN_FEED_ENABLED, true);
+    }
+    public static void setMainFeedSubredditFilterEnabled(boolean v) {
+        setFlag(FeedSubredditFilter.KEY_MAIN_FEED_ENABLED, v);
+    }
+
     public static SubredditFilter getSubredditFilter() {
         SharedPreferences sp = navPrefs();
         return SubredditFilter.parse(sp == null ? null : sp.getString(KEY_SUBREDDIT_FILTER_LIST, ""));
