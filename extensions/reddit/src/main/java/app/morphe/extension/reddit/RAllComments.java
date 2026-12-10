@@ -184,6 +184,20 @@ public final class RAllComments {
         return c;
     }
 
+    /**
+     * Index of the next (or previous) top-level comment relative to {@code from}, or -1 when there is none.
+     * {@code from} is the comment currently at the top of the screen (-1 while the post header is showing).
+     */
+    public static int nextTopLevelIndex(int[] depths, int from, boolean forward) {
+        if (depths == null) return -1;
+        if (forward) {
+            for (int i = Math.max(from + 1, 0); i < depths.length; i++) if (depths[i] == 0) return i;
+        } else {
+            for (int i = Math.min(from - 1, depths.length - 1); i >= 0; i--) if (depths[i] == 0) return i;
+        }
+        return -1;
+    }
+
     /** Indices of comments hidden because an ancestor is collapsed. */
     public static boolean isHidden(List<CommentItem> list, int index) {
         CommentItem c = list.get(index);
