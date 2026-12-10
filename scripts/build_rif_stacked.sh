@@ -7,7 +7,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MORPHE_JAR="${MORPHE_JAR:-/home/ramon/.t3/projects/rifpatch/test/.cache/morphe-desktop-2.6.4-dev.1-all.jar}"
 MORPHE_MPP="${MORPHE_MPP:-/home/ramon/.t3/projects/rifpatch/test/.cache/morphe-data/patches/MorpheApp-morphe-patches/v2.5.0__patches-2.5.0.mpp}"
-REDDITPATCH_MPP="${REDDITPATCH_MPP:-$REPO_ROOT/patches/build/libs/patches-1.0.1-dev.2.mpp}"
+REDDITPATCH_MPP="${REDDITPATCH_MPP:-$REPO_ROOT/patches/build/libs/patches-1.0.1.mpp}"
 INPUT_APKM="${INPUT_APKM:-/home/ramon/reddit/com.reddit.frontpage_2026.49.0-2649050_3arch_6dpi_23lang_019b073853f580d4ee34190ec4021ef8_apkmirror.com.apkm}"
 OUT_APK="${OUT_APK:-$REPO_ROOT/test/output/reddit-2026.49.0-rif-stacked.apk}"
 APP_NAME="${APP_NAME:-Reddit (RIF)}"
