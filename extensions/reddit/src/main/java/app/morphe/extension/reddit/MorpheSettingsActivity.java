@@ -153,6 +153,21 @@ public class MorpheSettingsActivity extends Activity {
             RAllFeedHelper::setForwardBarEnabled);
         addSwitch(root, pad, "Hide forward buttons when scrolling", RAllFeedHelper.isHideForwardOnScrollEnabled(),
             RAllFeedHelper::setHideForwardOnScrollEnabled);
+        Button distanceBtn = new Button(this);
+        distanceBtn.setAllCaps(false);
+        distanceBtn.setText("Scroll distance before they hide: "
+            + RAllFeedHelper.forwardHideScrollLabel(RAllFeedHelper.getForwardHideScrollDp()));
+        distanceBtn.setOnClickListener(v -> {
+            int[] choices = RAllFeedHelper.FORWARD_HIDE_SCROLL_CHOICES_DP;
+            int current = RAllFeedHelper.getForwardHideScrollDp();
+            int next = choices[0];
+            for (int i = 0; i < choices.length; i++) {
+                if (choices[i] == current) next = choices[(i + 1) % choices.length];
+            }
+            RAllFeedHelper.setForwardHideScrollDp(next);
+            distanceBtn.setText("Scroll distance before they hide: " + RAllFeedHelper.forwardHideScrollLabel(next));
+        });
+        root.addView(distanceBtn);
 
         TextView logsHeader = new TextView(this);
         logsHeader.setText("Crash & Exception Logs");

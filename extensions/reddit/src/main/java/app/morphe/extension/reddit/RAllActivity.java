@@ -342,14 +342,13 @@ public final class RAllActivity extends Activity {
         listView.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(AbsListView view, int scrollState) {
-                if (scrollState == SCROLL_STATE_TOUCH_SCROLL && forwardSnapshot != null
-                    && RAllFeedHelper.isHideForwardOnScrollEnabled()) {
-                    hideForwardPill();
-                }
+                if (scrollState == SCROLL_STATE_TOUCH_SCROLL) userScrolling = true;
+                else if (scrollState == SCROLL_STATE_IDLE) userScrolling = false;
             }
 
             @Override
             public void onScroll(AbsListView view, int first, int visible, int total) {
+                trackForwardScroll(view, first);
                 if (!loading && !loadFailed && afterToken != null && total > 0 && first + visible >= total - 5) {
                     loadPage(false);
                 }
@@ -2212,8 +2211,36 @@ public final class RAllActivity extends Activity {
         forwardPill = pillView;
     }
 
+    /** Distance scrolled by the user since the forward pill appeared, in px. */
+    private int forwardScrolled;
+    private int lastScrollFirst = -1;
+    private int lastScrollTop;
+    private boolean userScrolling;
+
+    /**
+     * Dismisses the forward pill once the user has scrolled the set distance (Settings → redditpatch);
+     * programmatic jumps (refresh, title tap, restoring a position) don't count.
+     */
+    private void trackForwardScroll(AbsListView view, int first) {
+        View top = view.getChildAt(0);
+        if (top == null) return;
+        int topY = top.getTop();
+        if (forwardSnapshot != null && userScrolling && lastScrollFirst >= 0
+            && RAllFeedHelper.isHideForwardOnScrollEnabled()) {
+            int delta = first == lastScrollFirst ? topY - lastScrollTop
+                : (first - lastScrollFirst) * Math.max(top.getHeight(), 1) + (lastScrollTop - topY);
+            forwardScrolled += Math.abs(delta);
+            if (forwardScrolled >= dp(RAllFeedHelper.getForwardHideScrollDp())) hideForwardPill();
+        }
+        lastScrollFirst = first;
+        lastScrollTop = topY;
+    }
+
     private void showForwardPill() {
         if (forwardPill == null) return;
+        forwardScrolled = 0;
+        userScrolling = false;
+        lastScrollFirst = -1;
         forwardPill.setVisibility(View.VISIBLE);
         forwardPill.bringToFront();
     }

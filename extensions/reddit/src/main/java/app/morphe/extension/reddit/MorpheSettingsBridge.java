@@ -14,6 +14,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.preference.ListPreference;
 import android.preference.Preference;
 import android.preference.PreferenceCategory;
 import android.preference.PreferenceFragment;
@@ -210,6 +211,24 @@ public final class MorpheSettingsBridge {
         sw(ctx, rall, "rall_hide_forward_on_scroll", "Hide forward buttons when scrolling",
             "\"Back to where you were\" and \"Forward to r/all\" go away once you scroll",
             RAllFeedHelper.isHideForwardOnScrollEnabled(), RAllFeedHelper::setHideForwardOnScrollEnabled);
+        ListPreference distance = new ListPreference(ctx);
+        distance.setKey("redditpatch_rall_forward_hide_distance");
+        distance.setPersistent(false);
+        distance.setTitle("Scroll distance before they hide");
+        distance.setDialogTitle("Hide forward buttons after scrolling");
+        String[] values = new String[RAllFeedHelper.FORWARD_HIDE_SCROLL_CHOICES_DP.length];
+        for (int i = 0; i < values.length; i++) values[i] = String.valueOf(RAllFeedHelper.FORWARD_HIDE_SCROLL_CHOICES_DP[i]);
+        distance.setEntries(RAllFeedHelper.FORWARD_HIDE_SCROLL_LABELS);
+        distance.setEntryValues(values);
+        rall.addPreference(distance);
+        distance.setValue(String.valueOf(RAllFeedHelper.getForwardHideScrollDp()));
+        distance.setSummary(RAllFeedHelper.forwardHideScrollLabel(RAllFeedHelper.getForwardHideScrollDp()));
+        distance.setOnPreferenceChangeListener((p, value) -> {
+            int dp = Integer.parseInt(String.valueOf(value));
+            RAllFeedHelper.setForwardHideScrollDp(dp);
+            p.setSummary(RAllFeedHelper.forwardHideScrollLabel(dp));
+            return true;
+        });
 
         PreferenceCategory privacy = category(ctx, page, "Privacy");
         sw(ctx, privacy, "persistent_incognito", "Persistent Anonymous (Incognito) browsing",

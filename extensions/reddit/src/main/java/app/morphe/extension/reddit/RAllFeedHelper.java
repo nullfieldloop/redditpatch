@@ -21,7 +21,6 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.Window;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -62,6 +61,11 @@ public final class RAllFeedHelper {
     static final String KEY_HIDE_FORWARD_ON_SCROLL = "rall_hide_forward_on_scroll";
     static final String KEY_FORWARD_BAR = "rall_forward_bar";
     static final String KEY_PROFILES_INSIDE = "rall_profiles_inside";
+    static final String KEY_FORWARD_HIDE_SCROLL_DP = "rall_forward_hide_scroll_dp";
+    /** Choices for how far you scroll before the forward buttons go away (dp ≈ ½, 1 and 2 screens). */
+    public static final int[] FORWARD_HIDE_SCROLL_CHOICES_DP = {400, 800, 1600};
+    public static final String[] FORWARD_HIDE_SCROLL_LABELS = {"Short (about half a screen)",
+        "Medium (about a screen)", "Long (about two screens)"};
     /** Tab id used for the separate r/all tab inserted next to Popular. */
     static final String RALL_TAB_ID = "rall";
     private static final long RETURN_WINDOW_MS = 60L * 60L * 1000L;
@@ -196,6 +200,23 @@ public final class RAllFeedHelper {
     /** Dismiss "Back to where you were" / "Forward to r/all" once you start scrolling again. */
     public static boolean isHideForwardOnScrollEnabled() { return flag(KEY_HIDE_FORWARD_ON_SCROLL, true); }
     public static void setHideForwardOnScrollEnabled(boolean v) { setFlag(KEY_HIDE_FORWARD_ON_SCROLL, v); }
+
+    public static int getForwardHideScrollDp() {
+        SharedPreferences sp = navPrefs();
+        return sp == null ? 800 : sp.getInt(KEY_FORWARD_HIDE_SCROLL_DP, 800);
+    }
+
+    public static void setForwardHideScrollDp(int dp) {
+        SharedPreferences sp = navPrefs();
+        if (sp != null) sp.edit().putInt(KEY_FORWARD_HIDE_SCROLL_DP, dp).apply();
+    }
+
+    public static String forwardHideScrollLabel(int dp) {
+        for (int i = 0; i < FORWARD_HIDE_SCROLL_CHOICES_DP.length; i++) {
+            if (FORWARD_HIDE_SCROLL_CHOICES_DP[i] == dp) return FORWARD_HIDE_SCROLL_LABELS[i];
+        }
+        return dp + " dp";
+    }
 
     /** Offer the "Forward to r/all" bar on Reddit's main screen after leaving r/all. */
     public static boolean isForwardBarEnabled() { return flag(KEY_FORWARD_BAR, true); }
@@ -437,8 +458,8 @@ public final class RAllFeedHelper {
     private static Window.Callback watchedOriginal;
 
     /**
-     * Wraps the main window's callback to notice the user scrolling Reddit's feed (a drag past touch slop that
-     * doesn't start on the bar) and dismiss the bar. Taps pass through untouched; the original callback is
+     * Wraps the main window's callback to notice the user scrolling Reddit's feed (drags that don't start on the
+     * bar, added up across gestures) and dismiss the bar after the set distance. Taps pass through untouched; the original callback is
      * restored as soon as the bar goes away.
      */
     private static void watchForScroll(Activity activity, View bar) {
@@ -446,8 +467,9 @@ public final class RAllFeedHelper {
             Window w = activity.getWindow();
             Window.Callback original = w.getCallback();
             if (original == null || original == scrollWatcher) return;
-            final int slop = ViewConfiguration.get(activity).getScaledTouchSlop() * 2;
-            final float[] down = {Float.NaN, 0f};
+            final float threshold = getForwardHideScrollDp() * activity.getResources().getDisplayMetrics().density;
+            // [0] last x (NaN = not tracking), [1] last y, [2] distance dragged since the bar appeared.
+            final float[] down = {Float.NaN, 0f, 0f};
             Window.Callback proxy = (Window.Callback) Proxy.newProxyInstance(
                 Window.Callback.class.getClassLoader(), new Class<?>[]{Window.Callback.class},
                 (p, method, args) -> {
@@ -462,10 +484,14 @@ public final class RAllFeedHelper {
                                 down[0] = e.getRawX();
                                 down[1] = e.getRawY();
                             }
-                        } else if (action == MotionEvent.ACTION_MOVE && !Float.isNaN(down[0])
-                            && Math.hypot(e.getRawX() - down[0], e.getRawY() - down[1]) > slop) {
-                            down[0] = Float.NaN;
-                            main().post(() -> dismissForward(activity));
+                        } else if (action == MotionEvent.ACTION_MOVE && !Float.isNaN(down[0])) {
+                            down[2] += (float) Math.hypot(e.getRawX() - down[0], e.getRawY() - down[1]);
+                            down[0] = e.getRawX();
+                            down[1] = e.getRawY();
+                            if (down[2] >= threshold) {
+                                down[0] = Float.NaN;
+                                main().post(() -> dismissForward(activity));
+                            }
                         }
                     }
                     try {
