@@ -30,10 +30,11 @@ import java.lang.reflect.Method;
  * Puts every redditpatch toggle on a "redditpatch" page inside the Morphe settings screen
  * (Reddit Settings → Morphe), so all patch settings live in one place.
  *
- * Morphe's screen is Reddit's WebBrowserActivity opened with initial_url "Morphe"; it hosts a
- * PreferenceFragment that Morphe builds itself. This adds the page at runtime once that fragment
- * is ready, so it works whichever patch bundle is applied first. Without the Morphe bundle,
- * {@link #openSettings} falls back to redditpatch's standalone {@link MorpheSettingsActivity}.
+ * Morphe shows its settings as a dialog (RedditActivityHook.MorpheSettingsDialog) whose child
+ * RedditPreferenceFragment builds the list; older builds used WebBrowserActivity with
+ * initial_url "Morphe". Fragment lifecycle callbacks catch that fragment however the screen is opened
+ * and add the page at runtime, so it works whichever patch bundle is applied first. Without the Morphe
+ * bundle, {@link #openSettings} falls back to redditpatch's standalone {@link MorpheSettingsActivity}.
  */
 public final class MorpheSettingsBridge {
     static final String PAGE_KEY = "redditpatch_settings_page";
@@ -42,10 +43,14 @@ public final class MorpheSettingsBridge {
     private static final String EXTRA_INITIAL_URL = "com.reddit.extra.initial_url";
     private static final String MORPHE_SETTINGS_URL = "Morphe";
     private static final String MORPHE_HOOK_CLASS = "app.morphe.extension.reddit.settings.RedditActivityHook";
+    private static final String MORPHE_FRAGMENT_CLASS =
+        "app.morphe.extension.reddit.settings.preference.RedditPreferenceFragment";
     private static final String MORPHE_STYLE_CLASS =
         "app.morphe.extension.reddit.settings.preference.RedditSettingsStyle";
 
     private static volatile boolean registered;
+    /** Set by {@link #openSettings}: jump straight to the redditpatch page once Morphe's list is shown. */
+    private static volatile boolean openPageRequested;
     private static Handler handler;
 
     private MorpheSettingsBridge() {}
@@ -66,7 +71,14 @@ public final class MorpheSettingsBridge {
                 if (isMorpheSettingsActivity(activity)) inject(activity, 0);
             }
 
-            @Override public void onActivityCreated(Activity a, Bundle b) {}
+            @Override
+            public void onActivityCreated(Activity a, Bundle b) {
+                try {
+                    a.getFragmentManager().registerFragmentLifecycleCallbacks(FRAGMENT_CALLBACKS, true);
+                } catch (Throwable t) {
+                    CrashLogHelper.logException("MorpheSettingsBridge", t);
+                }
+            }
             @Override public void onActivityStarted(Activity a) {}
             @Override public void onActivityPaused(Activity a) {}
             @Override public void onActivityStopped(Activity a) {}
@@ -74,6 +86,17 @@ public final class MorpheSettingsBridge {
             @Override public void onActivityDestroyed(Activity a) {}
         });
     }
+
+    @SuppressWarnings("deprecation")
+    private static final android.app.FragmentManager.FragmentLifecycleCallbacks FRAGMENT_CALLBACKS =
+        new android.app.FragmentManager.FragmentLifecycleCallbacks() {
+            @Override
+            public void onFragmentStarted(android.app.FragmentManager fm, Fragment f) {
+                if (f instanceof PreferenceFragment && MORPHE_FRAGMENT_CLASS.equals(f.getClass().getName())) {
+                    injectInto(f.getActivity(), (PreferenceFragment) f, 0);
+                }
+            }
+        };
 
     static boolean isMorpheBundlePresent(Context context) {
         try {
@@ -88,14 +111,13 @@ public final class MorpheSettingsBridge {
     public static void openSettings(Activity from) {
         try {
             if (isMorpheBundlePresent(from)) {
-                Intent intent = new Intent();
-                intent.setClassName(from, WEB_BROWSER_ACTIVITY);
-                intent.putExtra(EXTRA_INITIAL_URL, MORPHE_SETTINGS_URL);
-                intent.putExtra(EXTRA_OPEN_PAGE, true);
-                from.startActivity(intent);
+                openPageRequested = true;
+                Class<?> hook = Class.forName(MORPHE_HOOK_CLASS, true, from.getClassLoader());
+                hook.getMethod("openSettings", Activity.class).invoke(null, from);
                 return;
             }
         } catch (Throwable t) {
+            openPageRequested = false;
             CrashLogHelper.logException("MorpheSettingsBridge", t);
         }
         from.startActivity(new Intent(from, MorpheSettingsActivity.class));
@@ -111,19 +133,33 @@ public final class MorpheSettingsBridge {
         }
     }
 
+    /** Legacy route: Morphe settings hosted by WebBrowserActivity. */
     private static void inject(Activity activity, int attempt) {
         if (activity.isFinishing() || activity.isDestroyed()) return;
         try {
-            PreferenceFragment fragment = null;
             for (Fragment f : activity.getFragmentManager().getFragments()) {
                 if (f instanceof PreferenceFragment) {
-                    fragment = (PreferenceFragment) f;
-                    break;
+                    Intent intent = activity.getIntent();
+                    if (intent.getBooleanExtra(EXTRA_OPEN_PAGE, false)) {
+                        intent.removeExtra(EXTRA_OPEN_PAGE);
+                        openPageRequested = true;
+                    }
+                    injectInto(activity, (PreferenceFragment) f, 0);
+                    return;
                 }
             }
-            PreferenceScreen root = fragment == null ? null : fragment.getPreferenceScreen();
+            if (attempt < 10) main().postDelayed(() -> inject(activity, attempt + 1), 100L);
+        } catch (Throwable t) {
+            CrashLogHelper.logException("MorpheSettingsBridge", t);
+        }
+    }
+
+    private static void injectInto(Activity activity, PreferenceFragment fragment, int attempt) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed() || !fragment.isAdded()) return;
+        try {
+            PreferenceScreen root = fragment.getPreferenceScreen();
             if (root == null) {
-                if (attempt < 10) main().postDelayed(() -> inject(activity, attempt + 1), 100L);
+                if (attempt < 10) main().postDelayed(() -> injectInto(activity, fragment, attempt + 1), 100L);
                 return;
             }
             PreferenceScreen page = (PreferenceScreen) root.findPreference(PAGE_KEY);
@@ -132,12 +168,10 @@ public final class MorpheSettingsBridge {
             } else {
                 refreshPage(page);
             }
-            Intent intent = activity.getIntent();
-            if (intent.getBooleanExtra(EXTRA_OPEN_PAGE, false)) {
-                intent.removeExtra(EXTRA_OPEN_PAGE);
+            if (openPageRequested) {
+                openPageRequested = false;
                 final PreferenceScreen target = page;
-                final PreferenceScreen r = root;
-                main().postDelayed(() -> openPage(activity, r, target), 150L);
+                main().postDelayed(() -> openPage(fragment, target, 0), 200L);
             }
         } catch (Throwable t) {
             CrashLogHelper.logException("MorpheSettingsBridge", t);
@@ -256,14 +290,18 @@ public final class MorpheSettingsBridge {
         }
     }
 
-    private static void openPage(Activity activity, PreferenceScreen root, PreferenceScreen page) {
+    private static void openPage(PreferenceFragment fragment, PreferenceScreen page, int attempt) {
         try {
-            ListView list = activity.findViewById(android.R.id.list);
-            if (list == null) return;
-            ListAdapter adapter = list.getAdapter();
-            if (adapter == null) return;
+            View view = fragment.getView();
+            ListView list = view == null ? null : view.findViewById(android.R.id.list);
+            ListAdapter adapter = list == null ? null : list.getAdapter();
+            if (adapter == null || adapter.getCount() == 0) {
+                if (attempt < 10) main().postDelayed(() -> openPage(fragment, page, attempt + 1), 100L);
+                return;
+            }
             for (int i = 0; i < adapter.getCount(); i++) {
                 if (adapter.getItem(i) == page) {
+                    list.setSelection(i);
                     View child = list.getChildAt(i - list.getFirstVisiblePosition());
                     list.performItemClick(child, i, adapter.getItemId(i));
                     return;

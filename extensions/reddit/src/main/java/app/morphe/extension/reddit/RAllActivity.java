@@ -8,6 +8,8 @@ package app.morphe.extension.reddit;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.pm.ActivityInfo;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -21,7 +23,13 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
 import android.text.Html;
+import android.text.InputType;
+import android.text.SpannableStringBuilder;
+import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.text.TextUtils;
 import android.text.method.LinkMovementMethod;
 import android.util.Base64;
@@ -32,6 +40,8 @@ import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -46,10 +56,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.PopupMenu;
-import android.widget.MediaController;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
-import android.widget.VideoView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -69,6 +77,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -129,7 +138,7 @@ public final class RAllActivity extends Activity {
     private static final String KEY_PENDING_ACCOUNT = "pending_login_account";
     private static final String ANON = IncognitoQuickToggleHelper.ANONYMOUS_ACCOUNT;
     private static final String[] TOKEN_KEYS = {
-        "access_token", "refresh_token", "expires_at", "token_client_id",
+        "access_token", "refresh_token", "expires_at", "token_client_id", "scope",
     };
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -155,7 +164,7 @@ public final class RAllActivity extends Activity {
 
     private TextView statusView;
     private TextView sortSubtitle;
-    private TextView incognitoButton;
+    private ImageView incognitoButton;
     private TextView incognitoBanner;
     private TextView signInBanner;
     private TextView accountLabel;
@@ -182,7 +191,6 @@ public final class RAllActivity extends Activity {
     private LinearLayout forwardPill;
     /** Full-screen layers (post view, media viewer) above the feed, top-most last. */
     private final List<View> overlays = new ArrayList<>();
-    private VideoView activeVideo;
     private PostAdapter adapter;
 
     public static final class PostItem {
@@ -397,12 +405,7 @@ public final class RAllActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (activeVideo != null) {
-            try {
-                activeVideo.pause();
-            } catch (Throwable ignored) {
-            }
-        }
+        if (contentFrame != null) pausePlayers(contentFrame);
         saveToCache();
     }
 
@@ -497,7 +500,7 @@ public final class RAllActivity extends Activity {
         toolbar.setBackgroundColor(C_BG);
         toolbar.setPadding(dp(4), 0, dp(4), 0);
 
-        TextView back = makeIconButton("←");
+        ImageView back = RAllUi.iconButton(this, RAllUi.Icon.BACK, C_TEXT);
         back.setOnClickListener(v -> handleBack());
         toolbar.addView(back);
 
@@ -550,32 +553,18 @@ public final class RAllActivity extends Activity {
         sortLp.rightMargin = dp(4);
         toolbar.addView(sortSubtitle, sortLp);
 
-        TextView refresh = makeIconButton("↻");
+        ImageView refresh = RAllUi.iconButton(this, RAllUi.Icon.REFRESH, C_TEXT);
         refresh.setOnClickListener(v -> refreshFeed());
         toolbar.addView(refresh);
 
-        incognitoButton = makeIconButton("🕶");
+        incognitoButton = RAllUi.iconButton(this, RAllUi.Icon.INCOGNITO, C_TEXT);
         incognitoButton.setOnClickListener(v -> toggleIncognito());
         toolbar.addView(incognitoButton);
 
-        TextView overflow = makeIconButton("⋮");
+        ImageView overflow = RAllUi.iconButton(this, RAllUi.Icon.MORE, C_TEXT);
         overflow.setOnClickListener(this::showOverflowMenu);
         toolbar.addView(overflow);
         return toolbar;
-    }
-
-    private TextView makeIconButton(String glyph) {
-        TextView b = new TextView(this);
-        b.setText(glyph);
-        b.setTextColor(C_TEXT);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        b.setGravity(Gravity.CENTER);
-        b.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(44)));
-        GradientDrawable ripple = new GradientDrawable();
-        ripple.setShape(GradientDrawable.OVAL);
-        ripple.setColor(Color.TRANSPARENT);
-        b.setBackground(ripple);
-        return b;
     }
 
     /** Kept for the login overlay close button. */
@@ -1203,6 +1192,11 @@ public final class RAllActivity extends Activity {
     }
 
     private String getValidAccessToken(String acct) throws Exception {
+        return getValidAccessToken(acct, false);
+    }
+
+    /** @param forceRefresh ignore a cached access token (e.g. after the API answered 401). */
+    private String getValidAccessToken(String acct, boolean forceRefresh) throws Exception {
         SharedPreferences prefs = getPrefs();
         String access = prefs.getString(acctKey(KEY_ACCESS_TOKEN, acct), null);
         String refresh = prefs.getString(acctKey(KEY_REFRESH_TOKEN, acct), null);
@@ -1210,7 +1204,7 @@ public final class RAllActivity extends Activity {
         // Refresh with the client that issued the token (legacy tokens: the saved client ID).
         String tokenClientId = RAllOAuth.orDefault(prefs.getString(acctKey(KEY_TOKEN_CLIENT_ID, acct), ""), clientId());
 
-        if (!TextUtils.isEmpty(access) && System.currentTimeMillis() < expiresAt - 60_000L) {
+        if (!forceRefresh && !TextUtils.isEmpty(access) && System.currentTimeMillis() < expiresAt - 60_000L) {
             return access;
         }
         if (ANON.equals(acct)) {
@@ -1296,6 +1290,8 @@ public final class RAllActivity extends Activity {
         if (!refresh.isEmpty()) {
             ed.putString(acctKey(KEY_REFRESH_TOKEN, acct), refresh);
         }
+        String scope = json.optString("scope", "");
+        if (!scope.isEmpty()) ed.putString(acctKey(KEY_SCOPE, acct), scope);
         ed.commit();
     }
 
@@ -1407,7 +1403,7 @@ public final class RAllActivity extends Activity {
 
     private void openSubreddit(PostItem item) {
         if (RAllFeedHelper.isOpenPostsInsideEnabled()) {
-            while (!overlays.isEmpty()) popOverlay();
+            while (!overlays.isEmpty()) popOverlay(true);
             navigateTo("/r/" + item.subreddit);
             return;
         }
@@ -1739,11 +1735,11 @@ public final class RAllActivity extends Activity {
         TextView mediaOverlay;
         TextView mediaLabel;
         ImageView thumb;
-        TextView score;
-        TextView up;
-        TextView down;
-        TextView comments;
-        TextView share;
+        RAllUi.VoteBar vote;
+        RAllUi.ActionPill comments;
+        RAllUi.ActionPill share;
+        /** Post view: an inline player/gallery lives in {@link #media}; keep it shown across re-binds. */
+        boolean inlineMedia;
     }
 
     private View buildRow() {
@@ -1873,25 +1869,11 @@ public final class RAllActivity extends Activity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout votePill = new LinearLayout(this);
-        votePill.setOrientation(LinearLayout.HORIZONTAL);
-        votePill.setGravity(Gravity.CENTER_VERTICAL);
-        votePill.setBackground(pill(C_PILL));
-        h.up = makeVoteArrow("⇧");
-        h.score = new TextView(this);
-        h.score.setTextColor(C_TEXT);
-        h.score.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        h.score.setTypeface(Typeface.DEFAULT_BOLD);
-        h.score.setGravity(Gravity.CENTER);
-        h.down = makeVoteArrow("⇩");
-        votePill.addView(h.up, new LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.MATCH_PARENT));
-        votePill.addView(h.score, new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        votePill.addView(h.down, new LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.MATCH_PARENT));
-        h.comments = makePill("");
-        h.share = makePill("↗  Share");
+        h.vote = new RAllUi.VoteBar(this, true);
+        h.comments = new RAllUi.ActionPill(this, RAllUi.Icon.COMMENT, "", true);
+        h.share = new RAllUi.ActionPill(this, RAllUi.Icon.SHARE, "Share", true);
         LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
-        actions.addView(votePill, p1);
+        actions.addView(h.vote, p1);
         LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
         p2.leftMargin = dp(8);
         actions.addView(h.comments, p2);
@@ -1994,8 +1976,8 @@ public final class RAllActivity extends Activity {
                 });
                 loadImage(h.mediaImage, item.previewUrl, width);
             }
-            String label = item.isVideo ? (item.isGif ? "▶  GIF" : "▶  Video")
-                : item.isGallery ? "▦  Gallery " + (item.galleryUrls == null ? "" : item.galleryUrls.size())
+            String label = item.isVideo ? (item.isGif ? "GIF" : "▶  Video")
+                : item.isGallery ? "1 / " + (item.galleryUrls == null ? "?" : item.galleryUrls.size())
                 : (item.domain.startsWith("i.") || item.domain.startsWith("self.")) ? null : item.domain;
             h.mediaLabel.setVisibility(label == null ? View.GONE : View.VISIBLE);
             h.mediaLabel.setText(label);
@@ -2004,10 +1986,15 @@ public final class RAllActivity extends Activity {
             h.media.setVisibility(View.GONE);
         }
 
-        bindVotes(h, item);
-        h.comments.setText("💬  " + RAllFormat.formatCount(item.numComments));
-        h.comments.setOnClickListener(v -> openPost(item));
-        h.share.setOnClickListener(v -> sharePost(item));
+        if (h.inlineMedia) {
+            h.media.setVisibility(View.VISIBLE);
+            h.thumb.setVisibility(View.GONE);
+            h.mediaLabel.setVisibility(View.GONE);
+            h.mediaOverlay.setVisibility(View.GONE);
+        }
+        bindPostActions(h.vote, h.comments, h.share, item, v -> {
+            if (!detail) openPost(item);
+        });
     }
 
     private void addTag(RowHolder h, String text, int color) {
@@ -2162,118 +2149,153 @@ public final class RAllActivity extends Activity {
 
     // endregion
 
-    // region Voting
+    // region Voting & permissions
 
-    private TextView makeVoteArrow(String glyph) {
-        TextView t = new TextView(this);
-        t.setText(glyph);
-        t.setTextColor(C_TEXT_2);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setGravity(Gravity.CENTER);
-        return t;
+    private static final String KEY_SCOPE = "scope";
+    private static final String VOTE_URL = "https://oauth.reddit.com/api/vote";
+    private static final String COMMENT_URL = "https://oauth.reddit.com/api/comment";
+
+    private boolean hasScope(String acct, String scope) {
+        String granted = getPrefs().getString(acctKey(KEY_SCOPE, acct), "");
+        return (" " + granted.replace(',', ' ') + " ").contains(" " + scope + " ");
     }
 
-    private static final int C_UPVOTE = Color.parseColor("#FF4500");
-    private static final int C_DOWNVOTE = Color.parseColor("#7193FF");
-
-    private void bindVotes(RowHolder h, PostItem item) {
-        h.score.setText(RAllFormat.formatCount(item.score));
-        h.score.setTextColor(item.likes > 0 ? C_UPVOTE : item.likes < 0 ? C_DOWNVOTE : C_TEXT);
-        h.up.setTextColor(item.likes > 0 ? C_UPVOTE : C_TEXT_2);
-        h.down.setTextColor(item.likes < 0 ? C_DOWNVOTE : C_TEXT_2);
-        h.up.setOnClickListener(v -> votePost(item, item.likes == 1 ? 0 : 1));
-        h.down.setOnClickListener(v -> votePost(item, item.likes == -1 ? 0 : -1));
-    }
-
-    private boolean canVote(boolean archived) {
-        if (!hasUserToken(account)) {
-            Toast.makeText(this, ANON.equals(account)
-                ? "Voting needs an account — you're browsing anonymously"
-                : "Sign in as u/" + account + " (banner at the top) to vote", Toast.LENGTH_LONG).show();
+    /**
+     * True when the current account may vote/comment from r/all. Otherwise explains why and offers the
+     * one-time sign-in (also needed once by sign-ins made before voting/commenting existed).
+     */
+    private boolean ensureCanAct(String scope, String verb) {
+        if (ANON.equals(account)) {
+            Toast.makeText(this, "You're browsing anonymously (Incognito / logged out) — switch to an account to "
+                + verb + ".", Toast.LENGTH_LONG).show();
             return false;
         }
-        if (archived) {
-            Toast.makeText(this, "This is archived — voting is closed", Toast.LENGTH_SHORT).show();
+        if (!hasUserToken(account)) {
+            askSignIn("Sign in to " + verb, "r/all needs a one-time sign-in for u/" + account + " before you can "
+                + verb + ".");
+            return false;
+        }
+        if (!hasScope(account, scope)) {
+            askSignIn("Allow voting & commenting", "Your r/all sign-in for u/" + account
+                + " doesn't include permission to vote and comment yet. Sign in again once to allow it.");
             return false;
         }
         return true;
     }
 
+    private void askSignIn(String title, String message) {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("Sign in", (d, w) -> startOAuthLogin())
+            .setNegativeButton("Not now", null)
+            .show();
+    }
+
+    private void bindPostActions(RAllUi.VoteBar vote, RAllUi.ActionPill comments, RAllUi.ActionPill share,
+                                 PostItem item, View.OnClickListener onComments) {
+        vote.bind(item.score, item.likes, false, dir -> votePost(item, dir));
+        comments.setText(RAllFormat.formatCount(item.numComments));
+        comments.setOnClickListener(onComments);
+        share.setOnClickListener(v -> sharePost(item));
+    }
+
     private void votePost(PostItem item, int dir) {
-        if (!canVote(item.archived)) return;
+        if (item.archived) {
+            Toast.makeText(this, "This post is archived — voting is closed", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!ensureCanAct("vote", "vote")) return;
         final int oldLikes = item.likes;
         item.score += dir - oldLikes;
         item.likes = dir;
         notifyVoteChanged();
-        sendVote(item.id, dir, error -> {
+        sendVote(item.id, dir, (code, msg) -> {
             item.score -= dir - oldLikes;
             item.likes = oldLikes;
             notifyVoteChanged();
-            showVoteError(error);
+            showActionError("Vote", code, msg);
         });
     }
 
     private void voteComment(RAllComments.CommentItem c, int dir, Runnable changed) {
-        if (!canVote(c.archived)) return;
+        if (c.archived) {
+            Toast.makeText(this, "This thread is archived — voting is closed", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!ensureCanAct("vote", "vote")) return;
         final int oldLikes = c.likes;
         c.score += dir - oldLikes;
         c.likes = dir;
         changed.run();
-        sendVote(c.id, dir, error -> {
+        sendVote(c.id, dir, (code, msg) -> {
             c.score -= dir - oldLikes;
             c.likes = oldLikes;
             changed.run();
-            showVoteError(error);
+            showActionError("Vote", code, msg);
         });
     }
 
     private void notifyVoteChanged() {
         adapter.notifyDataSetChanged();
         if (postHeaderRefresher != null) postHeaderRefresher.run();
+        if (videoActionsRefresher != null) videoActionsRefresher.run();
     }
 
-    private void showVoteError(String error) {
-        if (error != null && error.startsWith("HTTP 403")) {
-            Toast.makeText(this, "Voting needs a fresh sign-in — signing in again for u/" + account,
-                Toast.LENGTH_LONG).show();
-            startOAuthLogin();
+    private void showActionError(String what, int code, String msg) {
+        if (code == 401 || code == 403) {
+            getPrefs().edit().remove(acctKey(KEY_SCOPE, account)).apply();
+            askSignIn("Sign in again", "Reddit didn't accept r/all's sign-in for u/" + account + " (HTTP " + code
+                + "). Sign in again to " + (what.equals("Vote") ? "vote" : "comment") + ".");
         } else {
-            Toast.makeText(this, "Vote failed: " + error, Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, what + " failed: " + (msg != null ? msg : "HTTP " + code), Toast.LENGTH_LONG).show();
         }
     }
 
-    private interface ErrorCallback {
-        void onError(String error);
+    private interface Failure {
+        void onFail(int code, String message);
     }
 
-    /** POST /api/vote with dir 1, 0 or -1; reports failures on the main thread. */
-    private void sendVote(String fullname, int dir, ErrorCallback onError) {
+    private void sendVote(String fullname, int dir, Failure onFail) {
         final String acct = account;
         executor.execute(() -> {
-            String error = null;
+            int code = 0;
+            String msg = null;
             try {
-                String token = getValidAccessToken(acct);
-                String body = "id=" + RAllOAuth.encode(fullname) + "&dir=" + dir + "&rank=2";
-                int code = postAuthorized("https://oauth.reddit.com/api/vote", body, token);
-                if (code < 200 || code >= 300) error = "HTTP " + code;
+                HttpResult r = postAsAccount(acct, VOTE_URL,
+                    "id=" + RAllOAuth.encode(fullname) + "&dir=" + dir + "&rank=2");
+                code = r.code;
+                if (code >= 200 && code < 300) return;
             } catch (Throwable t) {
                 CrashLogHelper.logException("RAllActivity", t);
-                error = String.valueOf(t.getMessage());
+                msg = String.valueOf(t.getMessage());
             }
-            final String e = error;
-            if (e != null) mainHandler.post(() -> onError.onError(e));
+            final int c = code;
+            final String m = msg;
+            mainHandler.post(() -> onFail.onFail(c, m));
         });
     }
 
-    private int postAuthorized(String urlStr, String formBody, String token) throws Exception {
+    private static final class HttpResult {
+        int code;
+        String body = "";
+    }
+
+    /** POSTs as {@code acct}; on 401 refreshes the access token once and retries. */
+    private HttpResult postAsAccount(String acct, String url, String body) throws Exception {
+        HttpResult r = postAuthorized(url, body, getValidAccessToken(acct, false));
+        if (r.code == 401) r = postAuthorized(url, body, getValidAccessToken(acct, true));
+        return r;
+    }
+
+    private HttpResult postAuthorized(String urlStr, String formBody, String token) throws Exception {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(urlStr).openConnection();
             conn.setRequestMethod("POST");
             conn.setDoOutput(true);
             conn.setConnectTimeout(10000);
-            conn.setReadTimeout(10000);
+            conn.setReadTimeout(15000);
             conn.setUseCaches(false);
             conn.setRequestProperty("Authorization", "Bearer " + token);
             conn.setRequestProperty("User-Agent", userAgent());
@@ -2281,9 +2303,11 @@ public final class RAllActivity extends Activity {
             try (OutputStream os = conn.getOutputStream()) {
                 os.write(formBody.getBytes(StandardCharsets.UTF_8));
             }
-            int code = conn.getResponseCode();
-            readStream(code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream());
-            return code;
+            HttpResult r = new HttpResult();
+            r.code = conn.getResponseCode();
+            InputStream in = r.code >= 200 && r.code < 300 ? conn.getInputStream() : conn.getErrorStream();
+            r.body = in == null ? "" : readStream(in);
+            return r;
         } finally {
             if (conn != null) conn.disconnect();
         }
@@ -2291,7 +2315,10 @@ public final class RAllActivity extends Activity {
 
     // endregion
 
-    // region Overlays: media viewer & video player
+    // region Overlays: image viewer & video player
+
+    private View fullscreenVideoOverlay;
+    private Runnable videoActionsRefresher;
 
     private void pushOverlay(View v) {
         v.setClickable(true);
@@ -2302,14 +2329,32 @@ public final class RAllActivity extends Activity {
     }
 
     private void popOverlay() {
+        popOverlay(false);
+    }
+
+    private void popOverlay(boolean force) {
         if (overlays.isEmpty()) return;
-        View v = overlays.remove(overlays.size() - 1);
-        if (activeVideo != null && isDescendant(v, activeVideo)) {
-            try {
-                activeVideo.stopPlayback();
-            } catch (Throwable ignored) {
-            }
-            activeVideo = null;
+        View v = overlays.get(overlays.size() - 1);
+        if (!force && v == composerOverlay && composerInput != null
+            && composerInput.getText().toString().trim().length() > 0) {
+            new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Discard comment?")
+                .setPositiveButton("Discard", (d, w) -> popOverlay(true))
+                .setNegativeButton("Keep editing", null)
+                .show();
+            return;
+        }
+        overlays.remove(overlays.size() - 1);
+        releasePlayers(v);
+        if (v == composerOverlay) {
+            hideKeyboard(v);
+            composerOverlay = null;
+            composerInput = null;
+        }
+        if (v == fullscreenVideoOverlay) {
+            fullscreenVideoOverlay = null;
+            videoActionsRefresher = null;
+            setVideoFullscreen(false);
         }
         if (v == postOverlay) {
             postOverlay = null;
@@ -2320,53 +2365,74 @@ public final class RAllActivity extends Activity {
         if (overlays.isEmpty() && forwardSnapshot != null) showForwardPill();
     }
 
-    private static boolean isDescendant(View root, View target) {
-        for (View v = target; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
-            if (v == root) return true;
+    private static void releasePlayers(View v) {
+        if (v instanceof RAllVideoPlayer) {
+            ((RAllVideoPlayer) v).release();
+        } else if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) releasePlayers(g.getChildAt(i));
         }
-        return false;
     }
 
-    private LinearLayout overlayBar(String titleText, LinearLayout parent) {
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(4), 0, dp(4), 0);
-        TextView close = makeIconButton("←");
-        close.setOnClickListener(v -> popOverlay());
-        bar.addView(close);
-        TextView t = new TextView(this);
-        t.setText(titleText);
-        t.setTextColor(C_TEXT);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        tLp.leftMargin = dp(4);
-        bar.addView(t, tLp);
-        parent.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
-        return bar;
+    private static void pausePlayers(View v) {
+        if (v instanceof RAllVideoPlayer) {
+            ((RAllVideoPlayer) v).pause();
+        } else if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) pausePlayers(g.getChildAt(i));
+        }
+    }
+
+    private void setVideoFullscreen(boolean on) {
+        try {
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) {
+                if (on) {
+                    c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    c.hide(WindowInsets.Type.systemBars());
+                } else {
+                    c.show(WindowInsets.Type.systemBars());
+                }
+            }
+            setRequestedOrientation(on ? ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+                : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllActivity", t);
+        }
+    }
+
+    private void hideKeyboard(View v) {
+        try {
+            InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(v.getWindowToken(), 0);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private boolean hasVideo(PostItem p) {
+        return p.isVideo && (p.videoUrl != null || p.videoFallback != null);
     }
 
     private boolean isImagePost(PostItem p) {
         if (p.isSelf || p.isVideo || p.isGallery) return false;
-        String u = p.url == null ? "" : p.url.toLowerCase(java.util.Locale.US);
+        String u = p.url == null ? "" : p.url.toLowerCase(Locale.US);
         return p.domain.startsWith("i.") || u.matches(".*\\.(jpe?g|png|gif|webp)(\\?.*)?$");
     }
 
-    /** Opens a post's media inside r/all: video/GIF player, image or gallery viewer, or the external link. */
+    private String fullImageUrl(PostItem item) {
+        return item.url != null && item.url.matches("(?i).*\\.(jpe?g|png|webp)(\\?.*)?$") ? item.url : item.previewUrl;
+    }
+
+    /** Opens a post's media inside r/all: video player, image/gallery viewer, or the external link. */
     private void openMedia(PostItem item) {
-        if (item.isVideo && (item.videoUrl != null || item.videoFallback != null)) {
-            showVideo(item);
+        if (hasVideo(item)) {
+            showVideo(item, 0, false);
         } else if (item.isGallery && item.galleryUrls != null && !item.galleryUrls.isEmpty()) {
-            showImages(item.galleryUrls, item.title);
+            showImageViewer(item.galleryUrls, 0, item.title);
         } else if (isImagePost(item)) {
-            String u = item.url != null && item.url.matches("(?i).*\\.(jpe?g|png|webp)(\\?.*)?$") ? item.url
-                : item.previewUrl;
             List<String> one = new ArrayList<>();
-            one.add(u);
-            showImages(one, item.title);
+            one.add(fullImageUrl(item));
+            showImageViewer(one, 0, item.title);
         } else if (!item.isSelf && !TextUtils.isEmpty(item.url) && !item.url.contains("reddit.com/")) {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(item.url)));
@@ -2378,73 +2444,68 @@ public final class RAllActivity extends Activity {
         }
     }
 
-    private void showImages(List<String> urls, String titleText) {
-        LinearLayout overlay = new LinearLayout(this);
-        overlay.setOrientation(LinearLayout.VERTICAL);
-        overlay.setBackgroundColor(Color.BLACK);
-        overlayBar(urls.size() > 1 ? urls.size() + " images · " + titleText : titleText, overlay);
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        for (String u : urls) {
-            ImageView iv = new ImageView(this);
-            iv.setAdjustViewBounds(true);
-            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            iv.setMinimumHeight(dp(200));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.bottomMargin = dp(8);
-            col.addView(iv, lp);
-            loadImage(iv, u, screenWidth);
-        }
-        scroll.addView(col);
-        overlay.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        pushOverlay(overlay);
+    private void showImageViewer(List<String> urls, int index, String title) {
+        pushOverlay(new RAllImageViewer(this, urls, index, title, this::loadImage, this::popOverlay));
     }
 
-    private void showVideo(PostItem item) {
-        LinearLayout overlay = new LinearLayout(this);
-        overlay.setOrientation(LinearLayout.VERTICAL);
+    /** Full-screen player with Reddit's chrome: title bar on top, vote / comments / share below. */
+    private void showVideo(PostItem item, int fromMs, boolean fromPostView) {
+        FrameLayout overlay = new FrameLayout(this);
         overlay.setBackgroundColor(Color.BLACK);
-        LinearLayout bar = overlayBar(item.title, overlay);
-        TextView inReddit = makeIconButton("↗");
-        inReddit.setOnClickListener(v -> openPostInReddit(item));
-        bar.addView(inReddit);
+        RAllVideoPlayer player = new RAllVideoPlayer(this, item.videoUrl, item.videoFallback, item.isGif, true,
+            this::loadImage, item.previewUrl);
+        overlay.addView(player, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        FrameLayout stage = new FrameLayout(this);
-        VideoView video = new VideoView(this);
-        FrameLayout.LayoutParams vLp = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        stage.addView(video, vLp);
-        ProgressBar spinner = new ProgressBar(this);
-        stage.addView(spinner, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER));
-        overlay.addView(stage, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        LinearLayout top = RAllUi.topBar(this, RAllUi.Icon.BACK, item.title, v -> popOverlay(), Color.TRANSPARENT);
+        top.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{Color.parseColor("#B3000000"), Color.TRANSPARENT}));
+        ImageView ext = RAllUi.iconButton(this, RAllUi.Icon.OPEN_EXTERNAL, Color.WHITE);
+        ext.setOnClickListener(v -> openPostInReddit(item));
+        top.addView(ext);
+        overlay.addView(top, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
-        MediaController controller = new MediaController(this);
-        controller.setAnchorView(stage);
-        video.setMediaController(controller);
-        final String[] sources = {item.videoUrl, item.videoFallback};
-        final int[] attempt = {item.videoUrl != null ? 0 : 1};
-        video.setOnPreparedListener(mp -> {
-            spinner.setVisibility(View.GONE);
-            mp.setLooping(item.isGif);
-            video.start();
-            if (!item.isGif) controller.show(2500);
-        });
-        video.setOnErrorListener((mp, what, extra) -> {
-            if (attempt[0] == 0 && sources[1] != null) {
-                attempt[0] = 1;
-                video.setVideoURI(Uri.parse(sources[1]));
-                return true;
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER_VERTICAL);
+        actions.setPadding(dp(12), 0, dp(12), 0);
+        RAllUi.VoteBar vote = new RAllUi.VoteBar(this, true);
+        RAllUi.ActionPill comments = new RAllUi.ActionPill(this, RAllUi.Icon.COMMENT, "", true);
+        RAllUi.ActionPill share = new RAllUi.ActionPill(this, RAllUi.Icon.SHARE, "Share", true);
+        actions.addView(vote, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)));
+        LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34));
+        pLp.leftMargin = dp(8);
+        actions.addView(comments, pLp);
+        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34));
+        sLp.leftMargin = dp(8);
+        actions.addView(share, sLp);
+        View.OnClickListener toComments = v -> {
+            popOverlay();
+            if (!fromPostView) showPostView(item);
+        };
+        videoActionsRefresher = () -> bindPostActions(vote, comments, share, item, toComments);
+        videoActionsRefresher.run();
+        FrameLayout.LayoutParams aLp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        aLp.bottomMargin = dp(64); // above the player's seek bar
+        overlay.addView(actions, aLp);
+
+        player.setListener(new RAllVideoPlayer.Listener() {
+            @Override public void onFullscreen(RAllVideoPlayer p) {
+                popOverlay();
             }
-            spinner.setVisibility(View.GONE);
-            Toast.makeText(this, "Couldn't play this video here", Toast.LENGTH_SHORT).show();
-            return true;
+
+            @Override public void onControlsVisible(boolean visible) {
+                float a = visible ? 1f : 0f;
+                top.animate().alpha(a).setDuration(150).start();
+                actions.animate().alpha(a).setDuration(150).start();
+            }
         });
-        video.setOnClickListener(v -> controller.show(2500));
-        activeVideo = video;
+        fullscreenVideoOverlay = overlay;
         pushOverlay(overlay);
-        video.setVideoURI(Uri.parse(sources[attempt[0]]));
+        setVideoFullscreen(true);
+        player.play(fromMs);
     }
 
     // endregion
@@ -2455,16 +2516,16 @@ public final class RAllActivity extends Activity {
     private Runnable postHeaderRefresher;
 
     private void showPostView(PostItem item) {
+        revealed.add(item.id); // opening a post is consent to see its media
         LinearLayout overlay = new LinearLayout(this);
         overlay.setOrientation(LinearLayout.VERTICAL);
         overlay.setBackgroundColor(C_BG);
-        LinearLayout bar = overlayBar("r/" + item.subreddit, overlay);
-        TextView inReddit = makeIconButton("↗");
+        LinearLayout bar = RAllUi.topBar(this, RAllUi.Icon.BACK, "r/" + item.subreddit, v -> popOverlay(), C_BG);
+        ImageView inReddit = RAllUi.iconButton(this, RAllUi.Icon.OPEN_EXTERNAL, C_TEXT);
         inReddit.setOnClickListener(v -> openPostInReddit(item));
         bar.addView(inReddit);
-        View divider = new View(this);
-        divider.setBackgroundColor(C_DIVIDER);
-        overlay.addView(divider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        overlay.addView(bar);
+        overlay.addView(RAllUi.divider(this));
 
         ListView list = new ListView(this);
         list.setBackgroundColor(C_BG);
@@ -2474,13 +2535,12 @@ public final class RAllActivity extends Activity {
 
         View header = buildRow();
         bindRow(header, item, true);
+        attachInlineMedia(header, item);
         list.addHeaderView(header, null, false);
         postHeaderRefresher = () -> bindRow(header, item, true);
 
-        TextView commentsStatus = new TextView(this);
-        commentsStatus.setTextColor(C_TEXT_2);
-        commentsStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        commentsStatus.setPadding(dp(16), dp(14), dp(16), dp(14));
+        TextView commentsStatus = RAllUi.text(this, 13, C_TEXT_2, false);
+        commentsStatus.setPadding(dp(16), dp(14), dp(16), dp(10));
         commentsStatus.setText("Loading comments…");
         commentsStatus.setBackgroundColor(C_BG);
         list.addHeaderView(commentsStatus, null, false);
@@ -2495,6 +2555,31 @@ public final class RAllActivity extends Activity {
             }
             ref[0].notifyDataSetChanged();
         };
+        final ReplyStarter replies = (parent) -> {
+            if (item.locked || item.archived) {
+                Toast.makeText(this, item.locked ? "Comments are locked" : "This post is archived",
+                    Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String parentId = parent == null ? item.id : parent.id;
+            CharSequence quote = parent == null ? item.title : renderHtml(parent.bodyHtml, parent.body);
+            int depth = parent == null ? 0 : parent.depth + 1;
+            openComposer(parentId, parent == null ? null : parent.author, quote, depth, posted -> {
+                if (parent == null) {
+                    all.add(0, posted);
+                } else {
+                    parent.collapsed = false;
+                    int idx = all.indexOf(parent);
+                    all.add(idx + 1, posted);
+                }
+                item.numComments++;
+                bindRow(header, item, true);
+                recompute.run();
+                commentsStatus.setText(RAllFormat.formatCount(item.numComments) + " comments");
+                int pos = visible.indexOf(posted);
+                if (pos >= 0) list.setSelection(pos + list.getHeaderViewsCount());
+            });
+        };
         BaseAdapter commentAdapter = new BaseAdapter() {
             @Override public int getCount() { return visible.size(); }
             @Override public Object getItem(int position) { return visible.get(position); }
@@ -2502,13 +2587,28 @@ public final class RAllActivity extends Activity {
             @Override
             public View getView(int position, View convertView, ViewGroup parent) {
                 View row = convertView != null ? convertView : buildCommentRow();
-                bindCommentRow(row, visible.get(position), item, all, recompute);
+                bindCommentRow(row, visible.get(position), item, all, recompute, replies);
                 return row;
             }
         };
         ref[0] = commentAdapter;
         list.setAdapter(commentAdapter);
         overlay.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // "Add a comment" bar, like Reddit's.
+        overlay.addView(RAllUi.divider(this));
+        LinearLayout composeBar = new LinearLayout(this);
+        composeBar.setPadding(dp(12), dp(8), dp(12), dp(8));
+        composeBar.setBackgroundColor(C_BG);
+        TextView fakeInput = RAllUi.text(this, 14, C_TEXT_2, false);
+        fakeInput.setText(item.locked ? "Comments are locked" : item.archived ? "Archived — no new comments"
+            : "Add a comment");
+        fakeInput.setGravity(Gravity.CENTER_VERTICAL);
+        fakeInput.setPadding(dp(16), 0, dp(16), 0);
+        fakeInput.setBackground(RAllUi.ripple(RAllUi.pill(this, C_PILL)));
+        fakeInput.setOnClickListener(v -> replies.start(null));
+        composeBar.addView(fakeInput, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)));
+        overlay.addView(composeBar);
 
         postOverlay = overlay;
         pushOverlay(overlay);
@@ -2529,7 +2629,7 @@ public final class RAllActivity extends Activity {
                     all.clear();
                     all.addAll(result.comments);
                     recompute.run();
-                    commentsStatus.setText(all.isEmpty() ? "No comments yet."
+                    commentsStatus.setText(all.isEmpty() ? "No comments yet — be the first."
                         : RAllFormat.formatCount(item.numComments) + " comments · tap a comment to collapse it");
                 });
             } catch (Throwable t) {
@@ -2537,6 +2637,43 @@ public final class RAllActivity extends Activity {
                 mainHandler.post(() -> commentsStatus.setText("Couldn't load comments: " + t.getMessage()));
             }
         });
+    }
+
+    /** Post view header: an inline player for videos and a swipeable strip for galleries. */
+    private void attachInlineMedia(View header, PostItem item) {
+        RowHolder h = (RowHolder) header.getTag();
+        int width = screenWidth - dp(32);
+        if (hasVideo(item) || (item.isGallery && item.galleryUrls != null && !item.galleryUrls.isEmpty())) {
+            ViewGroup.LayoutParams lp = h.media.getLayoutParams();
+            if (h.media.getVisibility() != View.VISIBLE || lp.height <= 0) {
+                h.media.setVisibility(View.VISIBLE);
+                h.thumb.setVisibility(View.GONE);
+                lp.height = hasVideo(item) ? width * 9 / 16 : width;
+                h.media.setLayoutParams(lp);
+            }
+            h.mediaLabel.setVisibility(View.GONE);
+            h.mediaOverlay.setVisibility(View.GONE);
+            h.inlineMedia = true;
+            FrameLayout.LayoutParams fill = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            if (hasVideo(item)) {
+                RAllVideoPlayer inline = new RAllVideoPlayer(this, item.videoUrl, item.videoFallback, item.isGif,
+                    false, this::loadImage, item.previewUrl);
+                inline.setListener(new RAllVideoPlayer.Listener() {
+                    @Override public void onFullscreen(RAllVideoPlayer p) {
+                        int pos = p.safePosition();
+                        p.pause();
+                        showVideo(item, pos, true);
+                    }
+
+                    @Override public void onControlsVisible(boolean visible) {}
+                });
+                h.media.addView(inline, fill);
+            } else {
+                h.media.addView(RAllImageViewer.galleryStrip(this, item.galleryUrls, width, lp.height,
+                    this::loadImage, i -> showImageViewer(item.galleryUrls, i, item.title)), fill);
+            }
+        }
     }
 
     private static void mergeFresh(PostItem item, PostItem fresh) {
@@ -2553,6 +2690,10 @@ public final class RAllActivity extends Activity {
         if (TextUtils.isEmpty(item.author)) item.author = fresh.author;
     }
 
+    private interface ReplyStarter {
+        void start(RAllComments.CommentItem parent);
+    }
+
     private static final int[] DEPTH_COLORS = {
         Color.parseColor("#0079D3"), Color.parseColor("#46D160"), Color.parseColor("#FFB000"),
         Color.parseColor("#FF66AC"), Color.parseColor("#7193FF"), Color.parseColor("#00A6A5"),
@@ -2563,17 +2704,17 @@ public final class RAllActivity extends Activity {
         View bar;
         TextView meta;
         TextView body;
-        TextView up;
-        TextView score;
-        TextView down;
         LinearLayout actions;
+        RAllUi.VoteBar vote;
+        RAllUi.ActionPill reply;
     }
 
     private View buildCommentRow() {
         CommentHolder h = new CommentHolder();
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(dp(12), dp(8), dp(16), dp(4));
+        row.setPadding(dp(12), dp(10), dp(8), dp(2));
+        row.setBackground(RAllUi.ripple(new ColorDrawable(C_BG)));
         h.indent = new View(this);
         row.addView(h.indent, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT));
         h.bar = new View(this);
@@ -2583,39 +2724,36 @@ public final class RAllActivity extends Activity {
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        h.meta = new TextView(this);
-        h.meta.setTextColor(C_TEXT_2);
-        h.meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        h.meta = RAllUi.text(this, 12, C_TEXT_2, false);
         col.addView(h.meta);
-        h.body = new TextView(this);
-        h.body.setTextColor(C_TEXT);
-        h.body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        h.body = RAllUi.text(this, 14, C_TEXT, false);
         h.body.setLineSpacing(dp(2), 1f);
+        h.body.setLinkTextColor(RAllUi.LINK);
         h.body.setMovementMethod(LinkMovementMethod.getInstance());
         LinearLayout.LayoutParams bodyLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        bodyLp.topMargin = dp(2);
+        bodyLp.topMargin = dp(4);
         col.addView(h.body, bodyLp);
         h.actions = new LinearLayout(this);
         h.actions.setOrientation(LinearLayout.HORIZONTAL);
-        h.actions.setGravity(Gravity.CENTER_VERTICAL);
-        h.up = makeVoteArrow("⇧");
-        h.score = new TextView(this);
-        h.score.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        h.score.setTypeface(Typeface.DEFAULT_BOLD);
-        h.score.setGravity(Gravity.CENTER);
-        h.down = makeVoteArrow("⇩");
-        h.actions.addView(h.up, new LinearLayout.LayoutParams(dp(36), dp(32)));
-        h.actions.addView(h.score, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
-        h.actions.addView(h.down, new LinearLayout.LayoutParams(dp(36), dp(32)));
-        col.addView(h.actions);
+        h.actions.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        h.reply = new RAllUi.ActionPill(this, RAllUi.Icon.REPLY, "Reply", false);
+        h.reply.label.setTextColor(C_TEXT_2);
+        RAllUi.setIcon(h.reply.iconView, RAllUi.Icon.REPLY, C_TEXT_2);
+        h.actions.addView(h.reply, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32)));
+        h.vote = new RAllUi.VoteBar(this, false);
+        LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+        vLp.leftMargin = dp(4);
+        h.actions.addView(h.vote, vLp);
+        col.addView(h.actions, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.setTag(h);
         return row;
     }
 
     private void bindCommentRow(View row, RAllComments.CommentItem c, PostItem post,
-                                List<RAllComments.CommentItem> all, Runnable recompute) {
+                                List<RAllComments.CommentItem> all, Runnable recompute, ReplyStarter replies) {
         CommentHolder h = (CommentHolder) row.getTag();
         ViewGroup.LayoutParams ilp = h.indent.getLayoutParams();
         ilp.width = dp(12) * Math.min(c.depth, 8);
@@ -2623,10 +2761,9 @@ public final class RAllActivity extends Activity {
         h.bar.setBackgroundColor(c.depth == 0 ? Color.TRANSPARENT : DEPTH_COLORS[(c.depth - 1) % DEPTH_COLORS.length]);
 
         if (c.isMore) {
-            h.meta.setText("");
             h.meta.setVisibility(View.GONE);
-            h.body.setTextColor(Color.parseColor("#4FBCFF"));
-            h.body.setText(c.moreCount > 0 ? "View " + c.moreCount + " more replies in Reddit ›" : "Continue thread in Reddit ›");
+            h.body.setTextColor(RAllUi.LINK);
+            h.body.setText(c.moreCount > 0 ? "View " + c.moreCount + " more replies in Reddit" : "Continue thread in Reddit");
             h.actions.setVisibility(View.GONE);
             View.OnClickListener open = v -> openPostInReddit(post);
             row.setOnClickListener(open);
@@ -2635,26 +2772,26 @@ public final class RAllActivity extends Activity {
         }
         long now = System.currentTimeMillis() / 1000L;
         h.meta.setVisibility(View.VISIBLE);
-        String meta = "u/" + c.author + (c.submitter ? "  OP" : "") + " • " + RAllFormat.timeAgo(c.createdUtc, now)
-            + (c.stickied ? " • pinned" : "");
+        SpannableStringBuilder meta = new SpannableStringBuilder();
+        meta.append(c.author);
+        meta.setSpan(new StyleSpan(Typeface.BOLD), 0, meta.length(), 0);
+        meta.setSpan(new ForegroundColorSpan(c.submitter ? RAllUi.LINK : C_TEXT), 0, meta.length(), 0);
+        if (c.submitter) meta.append("  OP");
+        meta.append(" • ").append(RAllFormat.timeAgo(c.createdUtc, now));
+        if (c.stickied) meta.append(" • pinned");
         if (c.collapsed) {
             int hidden = 0;
             int idx = all.indexOf(c);
             for (int i = idx + 1; i < all.size() && all.get(i).depth > c.depth; i++) hidden++;
-            meta += hidden > 0 ? "  [+" + hidden + "]" : "  [collapsed]";
+            meta.append(hidden > 0 ? "  +" + hidden + " more" : "  collapsed");
         }
         h.meta.setText(meta);
-        h.meta.setTextColor(c.submitter ? Color.parseColor("#4FBCFF") : C_TEXT_2);
         h.body.setTextColor(C_TEXT);
         h.body.setVisibility(c.collapsed ? View.GONE : View.VISIBLE);
         h.body.setText(renderHtml(c.bodyHtml, c.body));
         h.actions.setVisibility(c.collapsed ? View.GONE : View.VISIBLE);
-        h.score.setText(c.scoreHidden ? "•" : RAllFormat.formatCount(c.score));
-        h.score.setTextColor(c.likes > 0 ? C_UPVOTE : c.likes < 0 ? C_DOWNVOTE : C_TEXT_2);
-        h.up.setTextColor(c.likes > 0 ? C_UPVOTE : C_TEXT_2);
-        h.down.setTextColor(c.likes < 0 ? C_DOWNVOTE : C_TEXT_2);
-        h.up.setOnClickListener(v -> voteComment(c, c.likes == 1 ? 0 : 1, recompute));
-        h.down.setOnClickListener(v -> voteComment(c, c.likes == -1 ? 0 : -1, recompute));
+        h.vote.bind(c.score, c.likes, c.scoreHidden, dir -> voteComment(c, dir, recompute));
+        h.reply.setOnClickListener(v -> replies.start(c));
         View.OnClickListener toggle = v -> {
             c.collapsed = !c.collapsed;
             recompute.run();
@@ -2674,6 +2811,129 @@ public final class RAllActivity extends Activity {
         } catch (Throwable t) {
             return fallback == null ? "" : fallback;
         }
+    }
+
+    // endregion
+
+    // region Comment composer
+
+    private View composerOverlay;
+    private EditText composerInput;
+
+    private interface PostedCallback {
+        void onPosted(RAllComments.CommentItem comment);
+    }
+
+    private void openComposer(String parentFullname, String replyingTo, CharSequence quote, int depth,
+                              PostedCallback done) {
+        if (!ensureCanAct("submit", "comment")) return;
+        LinearLayout overlay = new LinearLayout(this);
+        overlay.setOrientation(LinearLayout.VERTICAL);
+        overlay.setBackgroundColor(C_BG);
+        LinearLayout bar = RAllUi.topBar(this, RAllUi.Icon.CLOSE,
+            replyingTo == null ? "Add a comment" : "Reply to u/" + replyingTo, v -> popOverlay(), C_BG);
+        TextView postBtn = RAllUi.text(this, 14, Color.WHITE, true);
+        postBtn.setText("Post");
+        postBtn.setGravity(Gravity.CENTER);
+        postBtn.setPadding(dp(18), 0, dp(18), 0);
+        postBtn.setBackground(RAllUi.ripple(RAllUi.pill(this, C_ACCENT)));
+        postBtn.setEnabled(false);
+        postBtn.setAlpha(0.45f);
+        LinearLayout.LayoutParams postLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
+        postLp.rightMargin = dp(8);
+        bar.addView(postBtn, postLp);
+        overlay.addView(bar);
+        overlay.addView(RAllUi.divider(this));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(16), dp(12), dp(16), dp(16));
+        if (!TextUtils.isEmpty(quote)) {
+            TextView q = RAllUi.text(this, 13, C_TEXT_2, false);
+            q.setText(quote);
+            q.setMaxLines(4);
+            q.setEllipsize(TextUtils.TruncateAt.END);
+            q.setPadding(dp(12), dp(10), dp(12), dp(10));
+            q.setBackground(RAllUi.rounded(this, RAllUi.SURFACE, 10));
+            LinearLayout.LayoutParams qLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            qLp.bottomMargin = dp(12);
+            col.addView(q, qLp);
+        }
+        EditText input = new EditText(this);
+        input.setBackground(null);
+        input.setTextColor(C_TEXT);
+        input.setHintTextColor(C_TEXT_2);
+        input.setHint(replyingTo == null ? "Your comment" : "Your reply");
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        input.setGravity(Gravity.TOP | Gravity.START);
+        input.setMinLines(6);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        col.addView(input, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        TextView hint = RAllUi.text(this, 11, C_TEXT_2, false);
+        hint.setText("Markdown supported · posting as u/" + account);
+        col.addView(hint);
+        scroll.addView(col);
+        overlay.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        input.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            @Override public void afterTextChanged(Editable s) {
+                boolean ok = s.toString().trim().length() > 0;
+                postBtn.setEnabled(ok);
+                postBtn.setAlpha(ok ? 1f : 0.45f);
+            }
+        });
+        final String acct = account;
+        postBtn.setOnClickListener(v -> {
+            String text = input.getText().toString().trim();
+            if (text.isEmpty()) return;
+            postBtn.setEnabled(false);
+            postBtn.setText("Posting…");
+            executor.execute(() -> {
+                int code = 0;
+                String error;
+                try {
+                    HttpResult r = postAsAccount(acct, COMMENT_URL, "api_type=json&raw_json=1&thing_id="
+                        + RAllOAuth.encode(parentFullname) + "&text=" + RAllOAuth.encode(text));
+                    code = r.code;
+                    if (code >= 200 && code < 300) {
+                        RAllComments.CommentItem posted = RAllComments.parsePosted(r.body, depth);
+                        if (TextUtils.isEmpty(posted.author)) posted.author = acct;
+                        mainHandler.post(() -> {
+                            popOverlay(true);
+                            done.onPosted(posted);
+                            Toast.makeText(this, "Comment posted", Toast.LENGTH_SHORT).show();
+                        });
+                        return;
+                    }
+                    error = "HTTP " + code;
+                } catch (Throwable t) {
+                    CrashLogHelper.logException("RAllActivity", t);
+                    error = String.valueOf(t.getMessage());
+                }
+                final int c = code;
+                final String e = error;
+                mainHandler.post(() -> {
+                    postBtn.setEnabled(true);
+                    postBtn.setText("Post");
+                    showActionError("Comment", c, e);
+                });
+            });
+        });
+
+        composerOverlay = overlay;
+        composerInput = input;
+        pushOverlay(overlay);
+        input.requestFocus();
+        input.postDelayed(() -> {
+            InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+            if (imm != null) imm.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT);
+        }, 200);
     }
 
     // endregion

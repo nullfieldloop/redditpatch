@@ -76,21 +76,7 @@ public final class RAllComments {
                 continue;
             }
             if (!"t1".equals(kind)) continue;
-            CommentItem c = new CommentItem();
-            c.id = d.optString("name", "");
-            c.author = d.optString("author", "[deleted]");
-            c.body = d.optString("body", "");
-            c.bodyHtml = d.optString("body_html", "");
-            c.score = d.optInt("score", 0);
-            c.likes = d.isNull("likes") ? 0 : (d.optBoolean("likes") ? 1 : -1);
-            c.depth = depth;
-            c.createdUtc = (long) d.optDouble("created_utc", 0);
-            c.submitter = d.optBoolean("is_submitter", false);
-            c.stickied = d.optBoolean("stickied", false);
-            c.scoreHidden = d.optBoolean("score_hidden", false);
-            c.archived = d.optBoolean("archived", false);
-            c.parentPermalink = d.optString("permalink", permalink);
-            out.add(c);
+            out.add(fromData(d, depth, permalink));
             Object replies = d.opt("replies");
             if (replies instanceof JSONObject) {
                 JSONObject rd = ((JSONObject) replies).optJSONObject("data");
@@ -98,6 +84,47 @@ public final class RAllComments {
                 if (rc != null) flatten(rc, depth + 1, out, permalink);
             }
         }
+    }
+
+    static CommentItem fromData(JSONObject d, int depth, String permalink) {
+        CommentItem c = new CommentItem();
+        c.id = d.optString("name", "");
+        c.author = d.optString("author", "[deleted]");
+        c.body = d.optString("body", "");
+        c.bodyHtml = d.optString("body_html", "");
+        c.score = d.optInt("score", 0);
+        c.likes = d.isNull("likes") ? 0 : (d.optBoolean("likes") ? 1 : -1);
+        c.depth = depth;
+        c.createdUtc = (long) d.optDouble("created_utc", 0);
+        c.submitter = d.optBoolean("is_submitter", false);
+        c.stickied = d.optBoolean("stickied", false);
+        c.scoreHidden = d.optBoolean("score_hidden", false);
+        c.archived = d.optBoolean("archived", false);
+        c.parentPermalink = d.optString("permalink", permalink);
+        return c;
+    }
+
+    /**
+     * Parses the /api/comment (api_type=json) response into the new comment, or throws with Reddit's
+     * error message (e.g. rate limit) so it can be shown to the user.
+     */
+    public static CommentItem parsePosted(String json, int depth) throws Exception {
+        JSONObject root = new JSONObject(json).optJSONObject("json");
+        if (root == null) throw new IllegalStateException("Unexpected response from Reddit");
+        JSONArray errors = root.optJSONArray("errors");
+        if (errors != null && errors.length() > 0) {
+            JSONArray first = errors.optJSONArray(0);
+            String msg = first == null ? errors.toString() : first.optString(1, first.optString(0, "Error"));
+            throw new IllegalStateException(msg);
+        }
+        JSONObject data = root.optJSONObject("data");
+        JSONArray things = data == null ? null : data.optJSONArray("things");
+        JSONObject thing = things == null ? null : things.optJSONObject(0);
+        JSONObject d = thing == null ? null : thing.optJSONObject("data");
+        if (d == null) throw new IllegalStateException("Reddit didn't return the new comment");
+        CommentItem c = fromData(d, depth, "");
+        c.likes = 1;
+        return c;
     }
 
     /** Indices of comments hidden because an ancestor is collapsed. */
