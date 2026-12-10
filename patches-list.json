@@ -56,7 +56,7 @@
     },
     {
       "name": "Compact feed density",
-      "description": "Defaults new installs to Classic (compact) feed density while keeping Reddit's Default view switcher working.",
+      "description": "Defaults new installs to Classic (compact) feed density while keeping Reddit's Default view switcher working, and keeps your chosen view (e.g. Card) in Incognito and logged-out sessions.",
       "default": true,
       "category": null,
       "compatiblePackages": [
