@@ -16,9 +16,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class Phase1PatchesTest {
+class PrivacyPatchesTest {
     @Test
-    fun `phase 1 companion defaults avoid overlap with MorpheApp morphe-patches`() {
+    fun `privacy and ad patch defaults avoid overlap with MorpheApp morphe-patches`() {
         assertEquals("Hide ads", hideAdsPatch.name)
         assertFalse(hideAdsPatch.default)
 

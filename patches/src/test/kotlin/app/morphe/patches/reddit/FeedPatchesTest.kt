@@ -20,9 +20,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-class Phase3PatchesTest {
+class FeedPatchesTest {
     @Test
-    fun `phase 3 patches are enabled by default and fail loudly on missing targets`() {
+    fun `feed and media patches are enabled by default and fail loudly on missing targets`() {
         assertEquals("Disable video autoplay", disableAutoplayPatch.name)
         assertTrue(disableAutoplayPatch.default)
 

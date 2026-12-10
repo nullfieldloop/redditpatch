@@ -100,7 +100,6 @@ Pushing a `v*` tag that matches `version` in `gradle.properties`, `patches-list.
 - `main` is protected: changes land through pull requests with passing CI.
 - Mirrored to GitLab: `gitlab.com/nullfieldloop/redditpatch`.
 - Security reports: see [SECURITY.md](SECURITY.md).
-- Roadmap: [plan.md](plan.md).
 
 ## License
 
