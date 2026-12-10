@@ -640,7 +640,7 @@ public final class RAllActivity extends Activity {
             .setChecked(RAllFeedHelper.isOpenPostsInsideEnabled());
         m.add(0, 6, 5, "Bring back Popular (r/all as own tab)").setCheckable(true)
             .setChecked(RAllFeedHelper.isSeparateTabEnabled());
-        m.add(0, 7, 6, "redditpatch settings…");
+        m.add(0, 7, 6, "All redditpatch settings…");
         menu.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1: {
@@ -676,7 +676,7 @@ public final class RAllActivity extends Activity {
                     return true;
                 }
                 case 7:
-                    startActivity(new Intent(this, MorpheSettingsActivity.class));
+                    MorpheSettingsBridge.openSettings(this);
                     return true;
                 default:
                     return false;
@@ -701,6 +701,7 @@ public final class RAllActivity extends Activity {
         }
         boolean wasIncognito = IncognitoQuickToggleHelper.isIncognitoActive();
         boolean ok;
+        RAllFeedHelper.markReopenAfterSessionSwitch();
         try {
             ok = IncognitoQuickToggleHelper.triggerQuickToggle();
         } catch (Throwable t) {
@@ -708,11 +709,14 @@ public final class RAllActivity extends Activity {
             ok = false;
         }
         if (!ok) {
+            RAllFeedHelper.cancelReopenAfterSessionSwitch();
             Toast.makeText(this, "Couldn't switch Incognito from here. Use the toggle in Reddit's menu.",
                 Toast.LENGTH_LONG).show();
             return;
         }
         Toast.makeText(this, wasIncognito ? "Leaving Incognito…" : "Going Incognito…", Toast.LENGTH_SHORT).show();
+        // Reddit rebuilds its main screen for the new session, which covers r/all; come back once it settles.
+        RAllFeedHelper.markReopenAfterSessionSwitch();
         // The session switch is asynchronous; refresh the indicator once it settles.
         mainHandler.postDelayed(this::refreshAccountContext, 800);
         mainHandler.postDelayed(this::refreshAccountContext, 2500);

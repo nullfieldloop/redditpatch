@@ -71,6 +71,9 @@ public final class RAllFeedHelper {
     private static volatile long lastLaunchMs = 0L;
     private static volatile String lastNonRAllTabId = DEFAULT_TAB_ID;
     private static volatile long pendingReturnSinceMs = 0L;
+    /** Set when Incognito is toggled from r/all: reopen r/all after Reddit rebuilds Home for the new session. */
+    private static volatile long reopenSinceMs = 0L;
+    private static final long REOPEN_WINDOW_MS = 10_000L;
     /** Set when the user leaves r/all; drives the "Forward to r/all" bar on Reddit's main screen. */
     private static volatile long forwardSinceMs = 0L;
     private static final long FORWARD_WINDOW_MS = 30L * 60L * 1000L;
@@ -102,6 +105,7 @@ public final class RAllFeedHelper {
                     if (!(activity instanceof RAllActivity)) {
                         currentActivityRef = new WeakReference<>(activity);
                         if (MAIN_ACTIVITY.equals(activity.getClass().getName())) {
+                            maybeReopenAfterSessionSwitch();
                             updateForwardBar(activity);
                         }
                     }
@@ -244,6 +248,7 @@ public final class RAllFeedHelper {
      */
     public static void onHomePagerAttached(Object homePagerScreen) {
         if (homePagerScreen != null) homePagerScreenRef = new WeakReference<>(homePagerScreen);
+        maybeReopenAfterSessionSwitch();
         long since = pendingReturnSinceMs;
         if (since == 0L) return;
         pendingReturnSinceMs = 0L;
@@ -258,11 +263,13 @@ public final class RAllFeedHelper {
 
     /** Called right before RAllActivity opens a post/subreddit in Reddit. */
     static void markOpeningFromRAll() {
+        reopenSinceMs = 0L;
         pendingReturnSinceMs = isReturnToRAllEnabled() ? System.currentTimeMillis() : 0L;
     }
 
     /** Called when the user leaves r/all on purpose (back / ←): return Home's pager to the previous tab. */
     static void onExplicitExit() {
+        reopenSinceMs = 0L;
         pendingReturnSinceMs = 0L;
         forwardSinceMs = System.currentTimeMillis();
         ForwardNavigationHelper.recordPoppedDestination(FORWARD_DESTINATION);
@@ -274,6 +281,31 @@ public final class RAllFeedHelper {
         }, 300L);
         // Retry once after Home has resumed, in case the pager wasn't attached yet.
         main().postDelayed(() -> selectHomeTab(target), 400L);
+    }
+
+    static void markReopenAfterSessionSwitch() {
+        reopenSinceMs = System.currentTimeMillis();
+    }
+
+    static void cancelReopenAfterSessionSwitch() {
+        reopenSinceMs = 0L;
+    }
+
+    /**
+     * Home came to the front while an Incognito/account switch started from r/all is in progress: bring r/all back.
+     * Stays armed for the whole window because Reddit may rebuild Home more than once during the switch;
+     * leaving r/all on purpose or opening a post disarms it.
+     */
+    private static void maybeReopenAfterSessionSwitch() {
+        long since = reopenSinceMs;
+        if (since == 0L) return;
+        if (System.currentTimeMillis() - since > REOPEN_WINDOW_MS) {
+            reopenSinceMs = 0L;
+            return;
+        }
+        main().postDelayed(() -> {
+            if (reopenSinceMs != 0L) launchRAll(true);
+        }, 400L);
     }
 
     // endregion
