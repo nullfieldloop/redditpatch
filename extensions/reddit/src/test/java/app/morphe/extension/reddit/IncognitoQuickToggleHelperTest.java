@@ -38,4 +38,24 @@ public class IncognitoQuickToggleHelperTest {
         // Exiting via quick toggle must allow PersistentIncognitoPatch to exit cleanly.
         assertFalse(IncognitoPersistenceHelper.shouldBlockAutoExit());
     }
+
+    @Test
+    public void enteringViaRegisteredActionKeepsIncognitoPersistent() {
+        IncognitoQuickToggleHelper.registerToggleAction(() -> {});
+        IncognitoQuickToggleHelper.setIncognitoActive(false);
+        assertTrue(IncognitoQuickToggleHelper.triggerQuickToggle());
+        // Entering Incognito by any path must block automatic exits (e.g. when opening r/all).
+        assertTrue(IncognitoPersistenceHelper.shouldBlockAutoExit());
+        IncognitoPersistenceHelper.markExplicitExit();
+    }
+
+    @Test
+    public void syncMarksLiveIncognitoAsUserEnabled() {
+        IncognitoPersistenceHelper.markExplicitExit();
+        IncognitoQuickToggleHelper.setIncognitoActive(true);
+        IncognitoQuickToggleHelper.syncPersistenceWithLiveSession();
+        assertTrue(IncognitoPersistenceHelper.shouldBlockAutoExit());
+        assertTrue(IncognitoQuickToggleHelper.ANONYMOUS_ACCOUNT.equals(IncognitoQuickToggleHelper.currentAccountKey()));
+        IncognitoPersistenceHelper.markExplicitExit();
+    }
 }

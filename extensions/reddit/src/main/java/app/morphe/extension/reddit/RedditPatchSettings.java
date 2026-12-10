@@ -30,6 +30,7 @@ public final class RedditPatchSettings {
         RAllFeedHelper.init(context);
         IncognitoQuickToggleHelper.init(context);
         RifBottomToolbarHelper.init(context);
+        MorpheSettingsBridge.init(context);
         SharedPreferences sp = context.getApplicationContext()
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs = sp;
