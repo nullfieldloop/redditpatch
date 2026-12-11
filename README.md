@@ -66,7 +66,7 @@ Both bundles change some of the same screens, so a few choices matter:
 | --- | --- |
 | Side-by-side install | Turn on Morphe's **Clone app** to install next to the official Reddit app. Sign-in works with it. |
 | App name | Use **one** of redditpatch's **Change app name** or Morphe's **Custom branding name for Reddit**. If both are on, redditpatch's name wins. |
-| Home tabs | Reddit may show its newer Home without For You / Following tabs. On first launch, redditpatch turns on **Home feed tabs** in **Morphe settings → Navigation** for you, unless you have already set it. You can turn it off there, or use **Disable modern home UI** instead, and it stays as you leave it. r/all is always in the sidebar either way (**r/all in sidebar**). |
+| Home tabs | Reddit may show its newer Home without For You / Following tabs. On first launch, redditpatch turns on **Home feed tabs** in **Morphe settings → Feed → Home tabs** for you, unless you have already set it. You can turn it off there, or use **Disable modern home UI** instead, and it stays as you leave it. r/all is always in the sidebar either way (**r/all in sidebar**). |
 | Bottom bar | Morphe's **Edit navigation bar** (Morphe settings → Navigation) and redditpatch's **RIF bottom toolbar** setting both change the bottom bar. Use one of them. |
 
 `scripts/check_stack.sh` patches Reddit with every default patch of both bundles and lists the Reddit methods both
