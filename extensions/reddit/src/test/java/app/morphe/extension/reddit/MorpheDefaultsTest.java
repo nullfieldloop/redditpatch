@@ -49,6 +49,7 @@ public class MorpheDefaultsTest {
             assertEquals(3, setting.length);
             assertTrue(setting[0].startsWith("morphe_"));
             if (setting[0].equals("morphe_hide_reddit_pro_shelf")) found = "true".equals(setting[1]);
+            if (setting[0].equals("morphe_hide_recently_visited_shelf")) assertEquals("false", setting[1]);
         }
         assertTrue(found);
     }

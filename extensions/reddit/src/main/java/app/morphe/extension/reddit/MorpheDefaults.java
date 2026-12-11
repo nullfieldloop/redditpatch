@@ -112,7 +112,7 @@ public final class MorpheDefaults {
         {"morphe_disable_refresh_on_back", "true", "DISABLE_REFRESH_ON_BACK"},
         {"morphe_hide_reddit_pro_shelf", "true", "HIDE_REDDIT_PRO_SHELF"},
         {"morphe_hide_games_on_reddit_shelf", "true", "HIDE_GAMES_ON_REDDIT_SHELF"},
-        {"morphe_hide_recently_visited_shelf", "true", "HIDE_RECENTLY_VISITED_SHELF"},
+        {"morphe_hide_recently_visited_shelf", "false", "HIDE_RECENTLY_VISITED_SHELF"},
         {"morphe_hide_resources_shelf", "true", "HIDE_RESOURCES_SHELF"},
     };
 
@@ -129,6 +129,9 @@ public final class MorpheDefaults {
             setMorpheBoolean(context, setting[0], setting[2], Boolean.parseBoolean(setting[1]));
         }
         RedditPatchSettings.setRifBottomToolbarEnabled(true);
+        // redditpatch's drawer clutter switch hides Games and Recently visited together. MorpheApp now hides Games,
+        // so turn ours off to let Recently visited show.
+        RedditPatchSettings.setHideDrawerClutterEnabled(false);
         setMorphe(context, KEY_NAVIGATION_BAR_TABS, FIELD_NAVIGATION_BAR_TABS, RECOMMENDED_NAVIGATION_BAR);
     }
 

@@ -200,8 +200,8 @@ public final class MorpheSettingsBridge {
             apply.setPersistent(false);
             apply.setTitle("Apply recommended Morphe settings");
             apply.setSummary("Home feed tabs, RIF bottom toolbar, bar of Home, Refresh, Anon, Profile kept visible "
-                + "while scrolling, no auto-refresh or refresh on back, and Reddit Pro, Games, Recently visited and "
-                + "Resources hidden from the sidebar. Overrides your changes, then offers to restart Reddit");
+                + "while scrolling, no auto-refresh or refresh on back, Reddit Pro, Games and Resources hidden from the "
+                + "sidebar and Recently visited shown. Overrides your changes, then offers to restart Reddit");
             apply.setOnPreferenceClickListener(p -> {
                 MorpheDefaults.applyRecommended(ctx);
                 refreshPage(page);
@@ -390,6 +390,7 @@ public final class MorpheSettingsBridge {
         if (filterList != null) filterList.setSummary(SubredditFilterEditor.summary());
         setChecked(page, "persistent_incognito", RedditPatchSettings.isPersistentIncognitoEnabled());
         setChecked(page, "rif_bottom_toolbar", RedditPatchSettings.isRifBottomToolbarEnabled());
+        setChecked(page, "hide_drawer_clutter", RedditPatchSettings.isHideDrawerClutterEnabled());
     }
 
     private static void setChecked(PreferenceScreen page, String key, boolean value) {
