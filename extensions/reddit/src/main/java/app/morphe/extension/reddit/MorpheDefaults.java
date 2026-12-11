@@ -1,0 +1,99 @@
+/*
+ * Copyright 2026 nullfieldloop.
+ *
+ * Licensed under the GNU General Public License v3.0 (see LICENSE).
+ */
+
+package app.morphe.extension.reddit;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+
+import java.lang.reflect.Field;
+
+/**
+ * Turns on the MorpheApp/morphe-patches settings that redditpatch works best with, once, on first launch.
+ *
+ * <p>A setting is only written when MorpheApp's Reddit patches are installed and the user has never
+ * changed that setting. After the first launch nothing is written again, so the user can turn it off
+ * in Morphe's settings and it stays off.
+ */
+public final class MorpheDefaults {
+    private static final String TAG = "redditpatch";
+
+    static final String MORPHE_PREFS = "morphe_prefs";
+    static final String MORPHE_SETTINGS_CLASS = "app.morphe.extension.reddit.settings.Settings";
+    private static final String MORPHE_UTILS_CLASS = "app.morphe.extension.shared.Utils";
+
+    /** Our own flag: set after the first launch so we never write Morphe's settings again. */
+    static final String KEY_APPLIED = "morphe_recommended_applied";
+
+    /** Morphe preference key, value and the static field on MorpheApp's Settings class. */
+    static final String[][] RECOMMENDED = {
+        {"morphe_home_feed_tabs", "true", "HOME_FEED_TABS"},
+    };
+
+    private MorpheDefaults() {}
+
+    /** True when the recommended value should be written for a key. */
+    static boolean shouldWrite(boolean alreadyApplied, boolean morpheInstalled, boolean userSetKey) {
+        return !alreadyApplied && morpheInstalled && !userSetKey;
+    }
+
+    public static void apply(Context context, SharedPreferences ours) {
+        try {
+            if (context == null || ours == null || ours.getBoolean(KEY_APPLIED, false)) return;
+            ClassLoader loader = MorpheDefaults.class.getClassLoader();
+            boolean installed = isPresent(MORPHE_SETTINGS_CLASS, loader);
+            if (installed) {
+                SharedPreferences morphe = context.getApplicationContext()
+                    .getSharedPreferences(MORPHE_PREFS, Context.MODE_PRIVATE);
+                SharedPreferences.Editor editor = morphe.edit();
+                boolean wrote = false;
+                for (String[] setting : RECOMMENDED) {
+                    if (shouldWrite(false, true, morphe.contains(setting[0]))) {
+                        editor.putBoolean(setting[0], Boolean.parseBoolean(setting[1]));
+                        wrote = true;
+                    }
+                }
+                if (wrote) {
+                    editor.commit();
+                    // MorpheApp may have read its settings already this launch. Once its context is set,
+                    // ask each setting to reload from preferences so the change applies straight away.
+                    new Handler(Looper.getMainLooper()).post(() -> reloadLoadedSettings(loader));
+                }
+            }
+            ours.edit().putBoolean(KEY_APPLIED, true).apply();
+        } catch (Throwable t) {
+            Log.w(TAG, "Could not apply recommended Morphe settings", t);
+        }
+    }
+
+    private static boolean isPresent(String name, ClassLoader loader) {
+        try {
+            Class.forName(name, false, loader);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static void reloadLoadedSettings(ClassLoader loader) {
+        try {
+            // MorpheApp's settings need its context to initialise; never be the one to initialise them first.
+            Field ctx = Class.forName(MORPHE_UTILS_CLASS, true, loader).getDeclaredField("context");
+            ctx.setAccessible(true);
+            if (ctx.get(null) == null) return;
+            Class<?> settings = Class.forName(MORPHE_SETTINGS_CLASS, true, loader);
+            for (String[] setting : RECOMMENDED) {
+                Object value = settings.getField(setting[2]).get(null);
+                if (value != null) value.getClass().getMethod("load").invoke(value);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "Morphe settings will apply on the next launch", t);
+        }
+    }
+}

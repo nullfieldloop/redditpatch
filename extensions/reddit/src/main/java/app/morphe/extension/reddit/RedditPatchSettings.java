@@ -35,6 +35,7 @@ public final class RedditPatchSettings {
         SharedPreferences sp = context.getApplicationContext()
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs = sp;
+        MorpheDefaults.apply(context, sp);
         IncognitoPersistenceHelper.setPersistenceEnabled(sp.getBoolean(KEY_PERSISTENT_INCOGNITO, true));
     }
 
