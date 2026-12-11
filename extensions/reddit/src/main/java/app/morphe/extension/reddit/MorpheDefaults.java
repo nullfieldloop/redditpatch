@@ -105,12 +105,27 @@ public final class MorpheDefaults {
     static final String RECOMMENDED_NAVIGATION_BAR =
         "Home,Answers,Games,Profile,-UnifiedInbox,-Inbox,-Communities,-Post,-Chat,-MyCommunities";
 
+    /** Further MorpheApp settings the "Apply recommended Morphe settings" button sets (key, value, field). */
+    static final String[][] RECOMMENDED_ON_APPLY = {
+        {"morphe_disable_bottom_bar_auto_hide", "true", "DISABLE_BOTTOM_BAR_AUTO_HIDE"},
+        {"morphe_disable_home_feed_auto_refresh", "true", "DISABLE_HOME_FEED_AUTO_REFRESH"},
+        {"morphe_disable_refresh_on_back", "true", "DISABLE_REFRESH_ON_BACK"},
+        {"morphe_hide_reddit_pro_shelf", "true", "HIDE_REDDIT_PRO_SHELF"},
+        {"morphe_hide_games_on_reddit_shelf", "true", "HIDE_GAMES_ON_REDDIT_SHELF"},
+        {"morphe_hide_recently_visited_shelf", "true", "HIDE_RECENTLY_VISITED_SHELF"},
+        {"morphe_hide_resources_shelf", "true", "HIDE_RESOURCES_SHELF"},
+    };
+
     /**
      * Sets every recommended setting now, even if the user changed it before: MorpheApp's Home feed tabs on,
-     * redditpatch's RIF bottom toolbar on, and MorpheApp's navigation bar to Home, Refresh, Anon, Profile.
+     * redditpatch's RIF bottom toolbar on, MorpheApp's navigation bar to Home, Refresh, Anon, Profile, and
+     * the settings in {@link #RECOMMENDED_ON_APPLY}.
      */
     public static void applyRecommended(Context context) {
         for (String[] setting : RECOMMENDED) {
+            setMorpheBoolean(context, setting[0], setting[2], Boolean.parseBoolean(setting[1]));
+        }
+        for (String[] setting : RECOMMENDED_ON_APPLY) {
             setMorpheBoolean(context, setting[0], setting[2], Boolean.parseBoolean(setting[1]));
         }
         RedditPatchSettings.setRifBottomToolbarEnabled(true);

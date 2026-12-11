@@ -199,8 +199,9 @@ public final class MorpheSettingsBridge {
             apply.setKey("redditpatch_morphe_apply_recommended");
             apply.setPersistent(false);
             apply.setTitle("Apply recommended Morphe settings");
-            apply.setSummary("Home feed tabs on, RIF bottom toolbar on, navigation bar set to Home, Refresh, Anon, "
-                + "Profile. Overrides your changes, then offers to restart Reddit");
+            apply.setSummary("Home feed tabs, RIF bottom toolbar, bar of Home, Refresh, Anon, Profile kept visible "
+                + "while scrolling, no auto-refresh or refresh on back, and Reddit Pro, Games, Recently visited and "
+                + "Resources hidden from the sidebar. Overrides your changes, then offers to restart Reddit");
             apply.setOnPreferenceClickListener(p -> {
                 MorpheDefaults.applyRecommended(ctx);
                 refreshPage(page);

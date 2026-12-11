@@ -41,4 +41,15 @@ public class MorpheDefaultsTest {
         assertTrue("Morphe shows at most 5 tabs", shown <= 5);
         assertTrue(MorpheDefaults.RECOMMENDED_NAVIGATION_BAR.startsWith("Home,Answers,Games,Profile,-"));
     }
+
+    @Test
+    public void applyButtonHidesRedditProFromTheSidebar() {
+        boolean found = false;
+        for (String[] setting : MorpheDefaults.RECOMMENDED_ON_APPLY) {
+            assertEquals(3, setting.length);
+            assertTrue(setting[0].startsWith("morphe_"));
+            if (setting[0].equals("morphe_hide_reddit_pro_shelf")) found = "true".equals(setting[1]);
+        }
+        assertTrue(found);
+    }
 }
