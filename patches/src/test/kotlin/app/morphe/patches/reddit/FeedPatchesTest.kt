@@ -39,7 +39,7 @@ class FeedPatchesTest {
         assertFailsWith<PatchException> { resolveListingViewModeToEnum(emptyList()) }
         assertFailsWith<PatchException> { resolveDisableAutoRefreshTargets(emptyList()) }
 
-        assertEquals("Subreddit filter in Home and Popular", mainFeedSubredditFilterPatch.name)
+        assertEquals("Filter subreddits in Home and Popular", mainFeedSubredditFilterPatch.name)
         assertTrue(mainFeedSubredditFilterPatch.default)
         assertFailsWith<PatchException> { resolveListingConstructor(emptyList()) }
     }

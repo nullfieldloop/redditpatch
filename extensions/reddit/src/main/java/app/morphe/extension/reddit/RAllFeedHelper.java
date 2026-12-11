@@ -189,7 +189,7 @@ public final class RAllFeedHelper {
     public static boolean isSubredditFilterEnabled() { return flag(KEY_SUBREDDIT_FILTER_ENABLED, true); }
     public static void setSubredditFilterEnabled(boolean v) { setFlag(KEY_SUBREDDIT_FILTER_ENABLED, v); }
 
-    /** Also hide filtered subreddits in Reddit's own Home and Popular feeds. */
+    /** Hide filtered subreddits in Reddit's own feeds (Home, Popular); independent of the r/all switch. */
     public static boolean isMainFeedSubredditFilterEnabled() {
         return flag(FeedSubredditFilter.KEY_MAIN_FEED_ENABLED, true);
     }

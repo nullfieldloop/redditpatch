@@ -176,6 +176,33 @@
       "options": []
     },
     {
+      "name": "Filter subreddits in Home and Popular",
+      "description": "Hides posts from the subreddits on your filter list (the same list r/all uses) in Reddit's own feeds. A feed where every post is from one subreddit is left alone, so you can still open a filtered subreddit. Can be switched off in redditpatch settings.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.reddit.frontpage",
+          "name": "Reddit",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": null,
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "2026.49.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Hide UI clutter",
       "description": "Removes the Games on Reddit and Recently Visited sections from the community drawer. Can be switched off in redditpatch settings.",
       "default": true,
@@ -423,33 +450,6 @@
       "name": "Sanitize share links",
       "description": "Shares the full post link with tracking parameters removed, instead of a reddit.com/.../s/ short link. Can be switched off in redditpatch settings. Off by default because MorpheApp/morphe-patches has its own version.",
       "default": false,
-      "category": null,
-      "compatiblePackages": [
-        {
-          "packageName": "com.reddit.frontpage",
-          "name": "Reddit",
-          "description": null,
-          "apkFileType": null,
-          "appIconColor": null,
-          "signatures": null,
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "2026.49.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 32,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "Subreddit filter in Home and Popular",
-      "description": "Hides posts from the subreddits on your r/all filter list in Reddit's own feeds too. Can be switched off under redditpatch settings. Subreddit pages themselves are never filtered.",
-      "default": true,
       "category": null,
       "compatiblePackages": [
         {

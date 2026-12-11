@@ -17,6 +17,7 @@ in **Morphe Manager v2.10.2+** and the **`morphe-desktop` CLI**, and also works 
 | Hide UI clutter | On | Removes Games and Recently Visited from the drawer. |
 | Compact feed density | On | Classic (compact) feed by default; Reddit's view switcher still works. |
 | Disable video autoplay | On | Videos and GIFs don't autoplay. |
+| Filter subreddits in Home and Popular | On | Hides the subreddits on your r/all filter list in Reddit's own feeds too. |
 | Morphe settings | On | A **redditpatch** page with every toggle and a crash log viewer. |
 | Log exceptions | On | Records crashes/exceptions for the log viewer. |
 | Change app name | Off | Rename and change the package to install side by side (`app-name`, `package-name`). |
@@ -36,6 +37,8 @@ in **Morphe Manager v2.10.2+** and the **`morphe-desktop` CLI**, and also works 
   (i.redd.it, preview.redd.it, imgur, giphy) shown inline instead of as links.
 - "Back to where you were" after refreshing, and a "Forward to r/all" bar after leaving it; both hide after
   you scroll a set distance.
+- Subreddit filter: long-press a post to filter its subreddit, or edit the list in settings.
+- Posts you've opened are dimmed (or hidden, if you choose), and a floating button jumps between top-level comments.
 - Optional: keep the Popular tab and add r/all as its own tab (experimental).
 
 ### Settings
