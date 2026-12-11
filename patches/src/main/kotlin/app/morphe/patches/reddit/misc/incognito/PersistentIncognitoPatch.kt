@@ -19,6 +19,7 @@ import app.morphe.patches.reddit.shared.params
 import app.morphe.patches.reddit.shared.singleMethod
 import app.morphe.patches.reddit.shared.usesString
 import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -77,10 +78,9 @@ internal fun resolvePersistentIncognitoTargets(classes: Collection<ClassDef>): P
     val byType = classes.associateBy { it.type }
     val accountPickerVm = byType[ACCOUNT_PICKER_VM]
         ?: throw PatchException("Missing AccountPickerViewModel class: $ACCOUNT_PICKER_VM")
+    // The static (AccountPickerViewModel, boolean) helper that switches Incognito: O in 2649050, P in 2650001.
     val toggleMethod = accountPickerVm.methods.singleOrNull {
-        it.name == "O" &&
-            it.parameterTypes.size == 2 &&
-            it.parameterTypes[1].toString() == "Z"
+        AccessFlags.STATIC.isSet(it.accessFlags) && it.params == listOf(ACCOUNT_PICKER_VM, "Z")
     } ?: throw PatchException("Expected unique AccountPickerViewModel incognito toggle method in $ACCOUNT_PICKER_VM")
 
     val exitUseCase = byType[INCOGNITO_EXIT_USECASE]
@@ -104,12 +104,8 @@ val persistentIncognitoPatch = patch(
 
     execute {
         // Mark explicit user-initiated exit when the user toggles Incognito in AccountPickerViewModel.
-        val accountPickerVm = mutableClassDefBy(ACCOUNT_PICKER_VM)
-        val toggleMethod = accountPickerVm.methods.firstOrNull {
-            it.name == "O" &&
-                it.parameterTypes.size == 2 &&
-                it.parameterTypes[1].toString() == "Z"
-        } ?: throw PatchException("Could not find AccountPickerViewModel incognito toggle method in $ACCOUNT_PICKER_VM")
+        val targets = resolvePersistentIncognitoTargets(allClasses())
+        val toggleMethod = mutable(targets.toggleMethod)
 
         toggleMethod.addInstructions(
             0,
@@ -135,10 +131,7 @@ val persistentIncognitoPatch = patch(
 
         // RedditIncognitoLongPressRecorder.onAccountSwitcherOpened: only records the long-press NUX tip, skipped
         // while the user is in persistent Incognito.
-        val exitUseCase = mutableClassDefBy(INCOGNITO_EXIT_USECASE)
-        val exitMethod = exitUseCase.methods.firstOrNull {
-            it.name == "a" && it.parameterTypes.isEmpty() && it.returnType == "V"
-        } ?: throw PatchException("Could not find incognito exit method in $INCOGNITO_EXIT_USECASE")
+        val exitMethod = mutable(targets.exitMethod)
 
         exitMethod.addInstructions(
             0,

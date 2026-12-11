@@ -15,7 +15,8 @@ import java.util.zip.ZipFile
 
 /**
  * Shared test fixture that loads DEX class definitions from a Reddit `2026.49.0` `.apkm` (or merged `.apk`):
- * build 2649050 from `REDDIT_APKM`, and build 2649001 (obfuscated differently) from `REDDIT_APKM_2649001`.
+ * build 2649050 from `REDDIT_APKM`, build 2649001 (obfuscated differently) from `REDDIT_APKM_2649001`, and the
+ * 2026.50.0 build 2650001 from `REDDIT_APKM_2650001`.
  *
  * Tests using this fixture are automatically skipped in CI when the proprietary APKM is unavailable,
  * and run locally whenever the variable points at the file.
@@ -23,6 +24,7 @@ import java.util.zip.ZipFile
 object RedditApkmTestFixture {
     const val BUILD_2649050 = "REDDIT_APKM"
     const val BUILD_2649001 = "REDDIT_APKM_2649001"
+    const val BUILD_2650001 = "REDDIT_APKM_2650001"
 
     private val cache = mutableMapOf<String, List<ClassDef>>()
 
@@ -30,7 +32,7 @@ object RedditApkmTestFixture {
 
     fun loadClasses(envVar: String): List<ClassDef> {
         val path = System.getenv(envVar)
-        assumeTrue("Set $envVar to a com.reddit.frontpage 2026.49.0 .apkm or .apk", !path.isNullOrBlank())
+        assumeTrue("Set $envVar to a com.reddit.frontpage .apkm or .apk", !path.isNullOrBlank())
         val file = File(checkNotNull(path))
         assumeTrue("$envVar file does not exist: ${file.absolutePath}", file.isFile)
         cache[file.absolutePath]?.let { return it }

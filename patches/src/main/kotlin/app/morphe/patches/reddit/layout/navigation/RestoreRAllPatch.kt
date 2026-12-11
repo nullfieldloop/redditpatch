@@ -24,6 +24,7 @@ import app.morphe.patches.reddit.shared.allClasses
 import app.morphe.patches.reddit.shared.mutable
 import app.morphe.patches.reddit.shared.params
 import app.morphe.patches.reddit.shared.setExtensionString
+import app.morphe.patches.reddit.shared.singleMethod
 import app.morphe.patches.reddit.shared.usesString
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
@@ -99,6 +100,22 @@ internal fun resolveRestoreRAllTargets(classes: Collection<ClassDef>): RestoreRA
     } ?: throw PatchException("Expected unique select-tab (String)V using \"home\" in $HOME_PAGER_SCREEN")
 
     return RestoreRAllTargets(isTabShown, canBeLandingTab, tabUiModelInit, onTabSelected, buildTabs, selectTabById)
+}
+
+internal const val BASE_SCREEN = "Lcom/reddit/screen/BaseScreen;"
+
+/**
+ * HomePagerScreen's onAttach(View) (U3 in 2649050, b4 in 2650001). BaseScreen's own onAttach is the (View)V method
+ * that traces "onAttach"; HomePagerScreen overrides it under the same name.
+ */
+internal fun resolveHomePagerOnAttach(classes: Collection<ClassDef>): Method {
+    val view = listOf("Landroid/view/View;")
+    val baseOnAttach = classes.singleMethod("BaseScreen onAttach(View)") { cls, m ->
+        cls.type == BASE_SCREEN && m.params == view && m.returnType == "V" && m.usesString("onAttach")
+    }
+    return classes.singleMethod("HomePagerScreen onAttach(View)") { cls, m ->
+        cls.type == HOME_PAGER_SCREEN && m.name == baseOnAttach.name && m.params == view && m.returnType == "V"
+    }
 }
 
 @Suppress("unused")
@@ -250,12 +267,7 @@ val restoreRAllPatch = patch(
         setExtensionString(R_ALL_HELPER, "selectTabMethodName", targets.selectTabById.name)
 
         // Reopen r/all when Home re-attaches after closing a post that was opened from r/all.
-        // HomePagerScreen.U3(View) is onAttach (it calls the presenter's attach()).
-        val homePagerScreen = mutableClassDefBy(HOME_PAGER_SCREEN)
-        val onAttach = homePagerScreen.methods.firstOrNull {
-            it.name == "U3" && it.parameterTypes.map(CharSequence::toString) == listOf("Landroid/view/View;") &&
-                it.returnType == "V"
-        } ?: throw PatchException("Could not find onAttach U3(View) in $HOME_PAGER_SCREEN")
+        val onAttach = mutable(resolveHomePagerOnAttach(allClasses()))
         onAttach.addInstructions(
             0,
             """

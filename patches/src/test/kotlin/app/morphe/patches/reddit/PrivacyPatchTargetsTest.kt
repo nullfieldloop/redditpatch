@@ -51,7 +51,10 @@ class PrivacyPatchTargetsTest {
                 SHARE_LINK_FACTORY,
                 listOf(syntheticMethod(SHARE_LINK_FACTORY, "c", listOf("Ljava/lang/String;", "Ljava/lang/String;", "Lkotlin/coroutines/jvm/internal/ContinuationImpl;"), "Ljava/lang/Object;")),
             ),
-            syntheticClass(ACCOUNT_PICKER_VM, listOf(syntheticMethod(ACCOUNT_PICKER_VM, "O", listOf(ACCOUNT_PICKER_VM, "Z"), "Ll6r;"))),
+            syntheticClass(ACCOUNT_PICKER_VM, listOf(syntheticMethod(
+                ACCOUNT_PICKER_VM, "O", listOf(ACCOUNT_PICKER_VM, "Z"), "Ll6r;",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+            ))),
             syntheticClass(INCOGNITO_EXIT_USECASE, listOf(syntheticMethod(INCOGNITO_EXIT_USECASE, "a", emptyList(), "V"))),
         )
 
@@ -88,13 +91,19 @@ class PrivacyPatchTargetsTest {
         assertEquals("d", foregroundCheck.name)
     }
 
-    private fun syntheticMethod(owner: String, name: String, params: List<String>, returnType: String) =
+    private fun syntheticMethod(
+        owner: String,
+        name: String,
+        params: List<String>,
+        returnType: String,
+        accessFlags: Int = AccessFlags.PUBLIC.value,
+    ) =
         ImmutableMethod(
             owner,
             name,
             params.map { ImmutableMethodParameter(it, null, null) },
             returnType,
-            AccessFlags.PUBLIC.value,
+            accessFlags,
             null,
             null,
             null,
