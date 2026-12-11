@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "patches": [
     {
       "name": "Change app name",
@@ -19,10 +19,15 @@
           "targets": [
             {
               "version": "2026.49.0",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 2649050,
+                "ARMEABI_V7A": 2649050,
+                "X86_64": 2649050,
+                "X86": 2649050
+              },
               "isExperimental": false,
               "minSdk": 32,
-              "description": null
+              "description": "Needs build 2649050: the APKMirror \"3arch, 6dpi\" bundle. Other 2026.49.0 builds, such as 2649001, won't patch."
             }
           ]
         }
@@ -71,10 +76,15 @@
           "targets": [
             {
               "version": "2026.49.0",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 2649050,
+                "ARMEABI_V7A": 2649050,
+                "X86_64": 2649050,
+                "X86": 2649050
+              },
               "isExperimental": false,
               "minSdk": 32,
-              "description": null
+              "description": "Needs build 2649050: the APKMirror \"3arch, 6dpi\" bundle. Other 2026.49.0 builds, such as 2649001, won't patch."
             }
           ]
         }
@@ -111,10 +121,15 @@
           "targets": [
             {
               "version": "2026.49.0",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 2649050,
+                "ARMEABI_V7A": 2649050,
+                "X86_64": 2649050,
+                "X86": 2649050
+              },
               "isExperimental": false,
               "minSdk": 32,
-              "description": null
+              "description": "Needs build 2649050: the APKMirror \"3arch, 6dpi\" bundle. Other 2026.49.0 builds, such as 2649001, won't patch."
             }
           ]
         }
@@ -138,10 +153,15 @@
           "targets": [
             {
               "version": "2026.49.0",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 2649050,
+                "ARMEABI_V7A": 2649050,
+                "X86_64": 2649050,
+                "X86": 2649050
+              },
               "isExperimental": false,
               "minSdk": 32,
-              "description": null
+              "description": "Needs build 2649050: the APKMirror \"3arch, 6dpi\" bundle. Other 2026.49.0 builds, such as 2649001, won't patch."
             }
           ]
         }
@@ -165,10 +185,15 @@
           "targets": [
             {
               "version": "2026.49.0",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 2649050,
+                "ARMEABI_V7A": 2649050,
+                "X86_64": 2649050,
+                "X86": 2649050
+              },
               "isExperimental": false,
               "minSdk": 32,
-              "description": null
+              "description": "Needs build 2649050: the APKMirror \"3arch, 6dpi\" bundle. Other 2026.49.0 builds, such as 2649001, won't patch."
             }
           ]
         }
@@ -192,10 +217,15 @@
           "targets": [
             {
               "version": "2026.49.0",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 2649050,
+                "ARMEABI_V7A": 2649050,
+                "X86_64": 2649050,
+                "X86": 2649050
+              },
               "isExperimental": false,
               "minSdk": 32,
-              "description": null
+              "description": "Needs build 2649050: the APKMirror \"3arch, 6dpi\" bundle. Other 2026.49.0 builds, such as 2649001, won't patch."
             }
           ]
         }
@@ -219,10 +249,15 @@
           "targets": [
             {
               "version": "2026.49.0",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 2649050,
+                "ARMEABI_V7A": 2649050,
+                "X86_64": 2649050,
+                "X86": 2649050
+              },
               "isExperimental": false,
               "minSdk": 32,
-              "description": null
+              "description": "Needs build 2649050: the APKMirror \"3arch, 6dpi\" bundle. Other 2026.49.0 builds, such as 2649001, won't patch."
             }
           ]
         }
@@ -246,10 +281,15 @@
           "targets": [
             {
               "version": "2026.49.0",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 2649050,
+                "ARMEABI_V7A": 2649050,
+                "X86_64": 2649050,
+                "X86": 2649050
+              },
               "isExperimental": false,
               "minSdk": 32,
-              "description": null
+              "description": "Needs build 2649050: the APKMirror \"3arch, 6dpi\" bundle. Other 2026.49.0 builds, such as 2649001, won't patch."
             }
           ]
         }
@@ -273,10 +313,15 @@
           "targets": [
             {
               "version": "2026.49.0",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 2649050,
+                "ARMEABI_V7A": 2649050,
+                "X86_64": 2649050,
+                "X86": 2649050
+              },
               "isExperimental": false,
               "minSdk": 32,
-              "description": null
+              "description": "Needs build 2649050: the APKMirror \"3arch, 6dpi\" bundle. Other 2026.49.0 builds, such as 2649001, won't patch."
             }
           ]
         }
@@ -300,10 +345,15 @@
           "targets": [
             {
               "version": "2026.49.0",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 2649050,
+                "ARMEABI_V7A": 2649050,
+                "X86_64": 2649050,
+                "X86": 2649050
+              },
               "isExperimental": false,
               "minSdk": 32,
-              "description": null
+              "description": "Needs build 2649050: the APKMirror \"3arch, 6dpi\" bundle. Other 2026.49.0 builds, such as 2649001, won't patch."
             }
           ]
         }
@@ -327,10 +377,15 @@
           "targets": [
             {
               "version": "2026.49.0",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 2649050,
+                "ARMEABI_V7A": 2649050,
+                "X86_64": 2649050,
+                "X86": 2649050
+              },
               "isExperimental": false,
               "minSdk": 32,
-              "description": null
+              "description": "Needs build 2649050: the APKMirror \"3arch, 6dpi\" bundle. Other 2026.49.0 builds, such as 2649001, won't patch."
             }
           ]
         }
@@ -354,10 +409,15 @@
           "targets": [
             {
               "version": "2026.49.0",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 2649050,
+                "ARMEABI_V7A": 2649050,
+                "X86_64": 2649050,
+                "X86": 2649050
+              },
               "isExperimental": false,
               "minSdk": 32,
-              "description": null
+              "description": "Needs build 2649050: the APKMirror \"3arch, 6dpi\" bundle. Other 2026.49.0 builds, such as 2649001, won't patch."
             }
           ]
         }
@@ -381,10 +441,15 @@
           "targets": [
             {
               "version": "2026.49.0",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 2649050,
+                "ARMEABI_V7A": 2649050,
+                "X86_64": 2649050,
+                "X86": 2649050
+              },
               "isExperimental": false,
               "minSdk": 32,
-              "description": null
+              "description": "Needs build 2649050: the APKMirror \"3arch, 6dpi\" bundle. Other 2026.49.0 builds, such as 2649001, won't patch."
             }
           ]
         }
@@ -436,10 +501,15 @@
           "targets": [
             {
               "version": "2026.49.0",
-              "versionCodes": null,
+              "versionCodes": {
+                "ARM64_V8A": 2649050,
+                "ARMEABI_V7A": 2649050,
+                "X86_64": 2649050,
+                "X86": 2649050
+              },
               "isExperimental": false,
               "minSdk": 32,
-              "description": null
+              "description": "Needs build 2649050: the APKMirror \"3arch, 6dpi\" bundle. Other 2026.49.0 builds, such as 2649001, won't patch."
             }
           ]
         }
