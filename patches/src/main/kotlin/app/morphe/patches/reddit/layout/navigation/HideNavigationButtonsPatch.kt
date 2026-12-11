@@ -59,7 +59,8 @@ internal fun resolveHideNavigationTargets(classes: Collection<ClassDef>): HideNa
 @Suppress("unused")
 val hideNavigationButtonsPatch = patch(
     name = "Hide navigation clutter",
-    description = "Hides Games tab eligibility and Reddit Answers navigation clutter for a cleaner RIF-style bar.",
+    description = "Hides the Games tab and Reddit Answers, and adds RIF-style Refresh and Incognito buttons to the " +
+        "bottom bar (the buttons can be switched off in redditpatch settings).",
     default = true,
 ) {
     compatibleWith(AppCompatibility.Reddit)

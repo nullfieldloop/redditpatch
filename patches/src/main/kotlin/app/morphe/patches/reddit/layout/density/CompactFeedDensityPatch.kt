@@ -47,8 +47,8 @@ internal fun resolveListingViewModeToEnum(classes: Collection<ClassDef>): Method
 @Suppress("unused")
 val compactFeedDensityPatch = patch(
     name = "Compact feed density",
-    description = "Defaults new installs to Classic (compact) feed density while keeping Reddit's Default view switcher " +
-        "working, and keeps your chosen view (e.g. Card) in Incognito and logged-out sessions.",
+    description = "Makes Classic (compact) the default feed view on new installs. Reddit's own view switcher still " +
+        "works, and the view you pick is kept in Incognito and when logged out.",
     default = true,
 ) {
     compatibleWith(AppCompatibility.Reddit)
@@ -62,7 +62,7 @@ val compactFeedDensityPatch = patch(
             "Compact (experimental)" to "COMPACT",
         ),
         title = "Feed density",
-        description = "Choose Classic (RIF-style, recommended for Compose UI) or Compact (experimental).",
+        description = "Classic (RIF-style, recommended) or Compact (experimental).",
         required = true,
     )
 

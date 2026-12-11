@@ -55,7 +55,7 @@ internal fun resolveDisableAutoplayTargets(classes: Collection<ClassDef>): Disab
 @Suppress("unused")
 val disableAutoplayPatch = patch(
     name = "Disable video autoplay",
-    description = "Disables video and GIF autoplay at runtime across feeds and post detail pages.",
+    description = "Stops videos and GIF previews playing by themselves in feeds and on post pages.",
     default = true,
 ) {
     compatibleWith(AppCompatibility.Reddit)

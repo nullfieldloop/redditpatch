@@ -43,7 +43,8 @@ internal fun resolveQuickIncognitoToggleTargets(classes: Collection<ClassDef>): 
 @Suppress("unused")
 val quickIncognitoTogglePatch = patch(
     name = "Quick anonymous toggle",
-    description = "Removes Anonymous (Incognito) NUX confirmation friction and wires a one-tap quick toggle bridge.",
+    description = "Skips Reddit's Anonymous (Incognito) intro and confirmation screens, so Incognito turns on and off " +
+        "in one tap, including from the bottom bar's Incognito button.",
     default = true,
 ) {
     compatibleWith(AppCompatibility.Reddit)
