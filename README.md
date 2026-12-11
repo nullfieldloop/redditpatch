@@ -52,8 +52,13 @@ Morphe bundle the same options open as a standalone screen.
    `Hide ads`, `Sanitize sharing links`, `Disable home feed auto-refresh`, …).
 2. Add **`https://github.com/nullfieldloop/redditpatch`** as an additional patch source in
    **Morphe Manager → Patch sources**.
-3. Patch `com.reddit.frontpage` `2026.49.0` (`.apkm`). redditpatch's patches are enabled by default and don't
-   overlap with `MorpheApp/morphe-patches`.
+3. Patch `com.reddit.frontpage` `2026.49.0` **build 2649050** (`.apkm`). redditpatch's patches are enabled by default
+   and don't overlap with `MorpheApp/morphe-patches`.
+
+> **Use build 2649050.** Reddit published 2026.49.0 as more than one build, and they aren't interchangeable. Get the
+> APKMirror variant labelled **"3arch, 6dpi"** (version code 2649050), and pick it with **No, I already have it**.
+> Morphe's **Help me find it** currently leads to build 2649001 (arm64 only), which Morphe Manager will reject for
+> redditpatch. Morphe Patches lists 2026.49.0 as experimental, so turn on experimental versions for that source.
 
 ### `morphe-desktop` CLI
 

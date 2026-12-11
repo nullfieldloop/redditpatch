@@ -60,6 +60,13 @@ class PatchBundleContractTest {
                 compat.targets.any { it.version == "2026.49.0" && it.minSdk == 32 },
                 "Patch '${patch.name}' must target Reddit 2026.49.0 with minSdk = 32",
             )
+            for (target in compat.targets) {
+                assertEquals(
+                    setOf(2649050),
+                    target.versionCodes?.values?.toSet(),
+                    "Patch '${patch.name}' must pin Reddit build 2649050 for every ABI",
+                )
+            }
         }
     }
 
