@@ -1619,7 +1619,8 @@ public final class RAllActivity extends Activity {
         }
         parseLinkMedia(post, p);
         if (p.isSelf) {
-            p.inlineMedia = RAllComments.inlineMedia(p.isGallery ? null : post.optJSONObject("media_metadata"), p.selftext);
+            p.inlineMedia = RAllComments.inlineMedia(p.isGallery ? null : post.optJSONObject("media_metadata"), p.selftext,
+                p.selftextHtml);
         }
         return p;
     }
