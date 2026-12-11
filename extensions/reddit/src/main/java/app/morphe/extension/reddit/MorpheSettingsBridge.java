@@ -185,7 +185,7 @@ public final class MorpheSettingsBridge {
         PreferenceScreen page = fragment.getPreferenceManager().createPreferenceScreen(ctx);
         page.setKey(PAGE_KEY);
         page.setTitle("redditpatch");
-        page.setSummary("r/all, Incognito, RIF toolbar, feed & crash logs");
+        page.setSummary("Home tabs, r/all, Incognito, RIF toolbar, feed & crash logs");
         root.addPreference(page);
 
         if (MorpheDefaults.isMorpheInstalled()) {
@@ -199,7 +199,7 @@ public final class MorpheSettingsBridge {
             apply.setKey("redditpatch_morphe_apply_recommended");
             apply.setPersistent(false);
             apply.setTitle("Apply recommended Morphe settings");
-            apply.setSummary("Home feed tabs, RIF bottom toolbar, bar of Home, Refresh, Anon, Profile kept visible "
+            apply.setSummary("Home feed tabs, RIF bottom toolbar, bar of Home, Refresh, Incognito, Profile kept visible "
                 + "while scrolling, no auto-refresh or refresh on back, Reddit Pro, Games and Resources hidden from the "
                 + "sidebar and Recently visited shown. Overrides your changes, then offers to restart Reddit");
             apply.setOnPreferenceClickListener(p -> {

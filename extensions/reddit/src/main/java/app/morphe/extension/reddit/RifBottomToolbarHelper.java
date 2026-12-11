@@ -185,7 +185,7 @@ public final class RifBottomToolbarHelper {
                     if (activity != null) {
                         Toast.makeText(
                             activity,
-                            "Sign in once first so Anon knows which account to return to",
+                            "Sign in once first so Incognito knows which account to return to",
                             Toast.LENGTH_SHORT
                         ).show();
                     }

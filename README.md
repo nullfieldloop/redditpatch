@@ -36,17 +36,23 @@ in **Morphe Manager v2.10.2+** and the **`morphe-desktop` CLI**, and also works 
 - Inside r/all: posts with threaded comments, **voting**, **commenting and replies**, subreddits and **user
   profiles**, a swipeable gallery and zoomable image viewer, a Reddit-style video player, and images/GIFs
   (i.redd.it, preview.redd.it, imgur, giphy) shown inline instead of as links.
+- Media in comments and text posts: choose which sources show inline (images, GIFs, YouTube previews, Instagram
+  cards) under **Show media in comments and text posts**.
 - "Back to where you were" after refreshing, and a "Forward to r/all" bar after leaving it; both hide after
   you scroll a set distance.
 - Subreddit filter: long-press a post to filter its subreddit, or edit the list in settings.
 - Posts you've opened are dimmed (or hidden, if you choose), and a floating button jumps between top-level comments.
 - Optional: keep the Popular tab and add r/all as its own tab (experimental).
+- An r/all row at the top of Reddit's left sidebar (**r/all in sidebar**).
 
 ### Settings
 
 Everything can be switched at runtime under **Reddit Settings → Morphe → redditpatch** (when
 `MorpheApp/morphe-patches` is applied), or from r/all's **⋮ → All redditpatch settings…**. Without the
 Morphe bundle the same options open as a standalone screen.
+
+With `MorpheApp/morphe-patches` applied, the page also has a **Home** section with Morphe's **Home feed tabs**
+switch and the **Apply recommended Morphe settings** button (see below).
 
 ## Usage
 
@@ -66,8 +72,24 @@ Both bundles change some of the same screens, so a few choices matter:
 | --- | --- |
 | Side-by-side install | Turn on Morphe's **Clone app** to install next to the official Reddit app. Sign-in works with it. |
 | App name | Use **one** of redditpatch's **Change app name** or Morphe's **Custom branding name for Reddit**. If both are on, redditpatch's name wins. |
-| Home tabs | Reddit may show its newer Home without For You / Following tabs. On first launch, redditpatch turns on **Home feed tabs** in **Morphe settings → Feed → Home tabs** for you, unless you have already set it. The same switch is also on the redditpatch settings page, under **Home**, next to **Apply recommended Morphe settings**. That button sets, even over your own changes: Home feed tabs on; **RIF bottom toolbar** on; Morphe's **Edit navigation bar** to Home, Refresh, Anon, Profile (Inbox, Communities, Create and Chat hidden); **Keep bar visible while scrolling**, **Disable home feed auto-refresh** and **Disable refresh on back to exit** on; the sidebar's **Reddit Pro**, **Games on Reddit** and **Resources** shelves hidden; and its **Recently visited** shelf shown (it also turns off redditpatch's **Hide drawer clutter**, which hides Recently visited along with Games). It then offers to restart Reddit. You can turn it off in either place, or use **Disable modern home UI** instead, and it stays as you leave it. r/all is always in the sidebar either way (**r/all in sidebar**). |
-| Bottom bar | redditpatch's Refresh and Anon buttons are Reddit's Answers and Games tabs, so Morphe's **Edit navigation bar** must keep them shown. If Morphe's bar hides them, or already shows five other tabs, they don't appear. **Apply recommended Morphe settings** sets a bar that keeps them. |
+| Home tabs | Reddit may show its newer Home without For You / Following tabs. On first launch, redditpatch turns on Morphe's **Home feed tabs** (Morphe settings → Feed → Home tabs) unless you have already set it. It is also a switch on the redditpatch page under **Home**. With **Disable modern home UI** on, Home has its tabs anyway and Home feed tabs has no effect. |
+| Bottom bar | redditpatch's Refresh and Incognito buttons are Reddit's Answers and Games tabs, so Morphe's **Edit navigation bar** must keep them shown. If it hides them, or already shows five other tabs, they don't appear. |
+| Sidebar | redditpatch's **Hide drawer clutter** hides Games on Reddit and Recently visited. Morphe's sidebar switches (Morphe settings → Navigation → Sidebar) can hide those and more, such as Reddit Pro. |
+
+#### Apply recommended Morphe settings
+
+The button on the redditpatch page (under **Home**) sets the following, even over your own changes, then offers to
+restart Reddit:
+
+- Morphe's **Home feed tabs**: on.
+- redditpatch's **RIF bottom toolbar**: on.
+- Morphe's **Edit navigation bar**: Home, Refresh, Incognito, Profile (Inbox, Communities, Create and Chat hidden).
+- Morphe's **Keep bar visible while scrolling**, **Disable home feed auto-refresh** and **Disable refresh on back to
+  exit**: on.
+- Morphe's sidebar: **Reddit Pro**, **Games on Reddit** and **Resources** hidden, **Recently visited** shown.
+  redditpatch's **Hide drawer clutter** is turned off, as it hides Recently visited along with Games.
+
+Every one of these can be changed again afterwards in Morphe's or redditpatch's settings.
 
 `scripts/check_stack.sh` patches Reddit with every default patch of both bundles and lists the Reddit methods both
 change; see [Building & verifying](#building--verifying).
