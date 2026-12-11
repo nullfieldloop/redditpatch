@@ -7,10 +7,14 @@
 package app.morphe.patches.reddit.layout.media
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.reddit.AppCompatibility
+import app.morphe.patches.reddit.misc.extension.redditExtensionPatch
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 
@@ -19,6 +23,19 @@ internal const val VIDEO_AUTOPLAY_FLAG = "Lcom/reddit/domain/media/model/VideoAu
 internal const val MEDIA_AUTOPLAY_USECASE = "Lcom/reddit/domain/media/usecase/f;"
 internal const val PREVIEW_AUTOPLAY_GETTER = "Lyed0;"
 internal const val DOMAIN_LINK = "Lcom/reddit/domain/model/Link;"
+internal const val AUTOPLAY_SETTINGS = "Lapp/morphe/extension/reddit/RedditPatchSettings;"
+
+// Returns the forced value only while the "Disable video & GIF autoplay" switch is on; otherwise falls through to
+// Reddit's own code. v0 is a local in both target methods (3 and 4 registers, 1 for parameters).
+private fun forcedReturn(type: String, value: String) = """
+    invoke-static {}, $AUTOPLAY_SETTINGS->isDisableAutoplayEnabled()Z
+    move-result v0
+    if-eqz v0, :reddit_autoplay
+    sget-object v0, $type->$value:$type
+    return-object v0
+    :reddit_autoplay
+    nop
+""".trimIndent()
 
 internal data class DisableAutoplayTargets(
     val mediaAutoplayGetter: Method,
@@ -55,23 +72,19 @@ internal fun resolveDisableAutoplayTargets(classes: Collection<ClassDef>): Disab
 @Suppress("unused")
 val disableAutoplayPatch = patch(
     name = "Disable video autoplay",
-    description = "Stops videos and GIF previews playing by themselves in feeds and on post pages.",
+    description = "Stops videos and GIF previews playing by themselves in feeds and on post pages. Can be switched off " +
+        "in redditpatch settings.",
     default = true,
 ) {
     compatibleWith(AppCompatibility.Reddit)
+    dependsOn(redditExtensionPatch)
 
     execute {
         val useCaseClass = mutableClassDefBy(MEDIA_AUTOPLAY_USECASE)
         val useCaseMethod = useCaseClass.methods.firstOrNull {
             it.name == "a" && it.parameterTypes.isEmpty() && it.returnType == VIDEO_AUTOPLAY_FLAG
         } ?: throw PatchException("Could not find a()VideoAutoPlaySettingsFlag in $MEDIA_AUTOPLAY_USECASE")
-        useCaseMethod.addInstructions(
-            0,
-            """
-                sget-object v0, $VIDEO_AUTOPLAY_FLAG->NEVER:$VIDEO_AUTOPLAY_FLAG
-                return-object v0
-            """.trimIndent(),
-        )
+        useCaseMethod.addInstructions(0, forcedReturn(VIDEO_AUTOPLAY_FLAG, "NEVER"))
 
         val previewClass = mutableClassDefBy(PREVIEW_AUTOPLAY_GETTER)
         val previewMethod = previewClass.methods.firstOrNull {
@@ -79,23 +92,24 @@ val disableAutoplayPatch = patch(
                 it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;") &&
                 it.returnType == AUTOPLAY_PREVIEWS_OPTION
         } ?: throw PatchException("Could not find f(String)AutoplayVideoPreviewsOption in $PREVIEW_AUTOPLAY_GETTER")
-        previewMethod.addInstructions(
-            0,
-            """
-                sget-object v0, $AUTOPLAY_PREVIEWS_OPTION->Never:$AUTOPLAY_PREVIEWS_OPTION
-                return-object v0
-            """.trimIndent(),
-        )
+        previewMethod.addInstructions(0, forcedReturn(AUTOPLAY_PREVIEWS_OPTION, "Never"))
 
         val linkClass = mutableClassDefBy(DOMAIN_LINK)
         val linkMethod = linkClass.methods.firstOrNull {
             it.name == "isPdpAutoplayAllowed" && it.parameterTypes.isEmpty() && it.returnType == "Z"
         } ?: throw PatchException("Could not find isPdpAutoplayAllowed()Z in $DOMAIN_LINK")
+        // isPdpAutoplayAllowed() is just `iget-boolean v0, p0, ...; return v0` with v0 == p0 (one register), so
+        // there is no spare register: filter the value right before it is returned instead.
+        val linkInsns = linkMethod.instructions.toList()
+        if (linkInsns.size != 2 || linkInsns[0].opcode != Opcode.IGET_BOOLEAN || linkInsns[1].opcode != Opcode.RETURN) {
+            throw PatchException("Unexpected isPdpAutoplayAllowed()Z body in $DOMAIN_LINK")
+        }
+        val resultReg = (linkInsns[1] as OneRegisterInstruction).registerA
         linkMethod.addInstructions(
-            0,
+            1,
             """
-                const/4 v0, 0x0
-                return v0
+                invoke-static { v$resultReg }, $AUTOPLAY_SETTINGS->filterPdpAutoplay(Z)Z
+                move-result v$resultReg
             """.trimIndent(),
         )
     }

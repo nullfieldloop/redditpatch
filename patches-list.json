@@ -56,7 +56,7 @@
     },
     {
       "name": "Compact feed density",
-      "description": "Makes Classic (compact) the default feed view on new installs. Reddit's own view switcher still works, and the view you pick is kept in Incognito and when logged out.",
+      "description": "Makes Classic (compact) the default feed view on new installs. Reddit's own view switcher still works, and the view you pick is kept in Incognito and when logged out. The default can be switched back to Card in redditpatch settings.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -150,7 +150,7 @@
     },
     {
       "name": "Disable video autoplay",
-      "description": "Stops videos and GIF previews playing by themselves in feeds and on post pages.",
+      "description": "Stops videos and GIF previews playing by themselves in feeds and on post pages. Can be switched off in redditpatch settings.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -421,7 +421,7 @@
     },
     {
       "name": "Sanitize share links",
-      "description": "Shares the full post link with tracking parameters removed, instead of a reddit.com/.../s/ short link. Off by default because MorpheApp/morphe-patches has its own version.",
+      "description": "Shares the full post link with tracking parameters removed, instead of a reddit.com/.../s/ short link. Can be switched off in redditpatch settings. Off by default because MorpheApp/morphe-patches has its own version.",
       "default": false,
       "category": null,
       "compatiblePackages": [
