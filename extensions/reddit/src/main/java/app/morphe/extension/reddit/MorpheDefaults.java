@@ -95,11 +95,26 @@ public final class MorpheDefaults {
         setMorpheBoolean(context, KEY_HOME_FEED_TABS, FIELD_HOME_FEED_TABS, enabled);
     }
 
-    /** Sets every recommended MorpheApp setting now, even if the user changed it before. */
+    static final String KEY_NAVIGATION_BAR_TABS = "morphe_navigation_bar_tabs";
+    private static final String FIELD_NAVIGATION_BAR_TABS = "NAVIGATION_BAR_TABS";
+
+    /**
+     * MorpheApp's "Edit navigation bar" list: tab names in order, "-" marks a hidden tab, at most 5 shown.
+     * redditpatch's Refresh and Anon buttons are Reddit's Answers and Games tabs, so they must be listed as shown.
+     */
+    static final String RECOMMENDED_NAVIGATION_BAR =
+        "Home,Answers,Games,UnifiedInbox,Inbox,Profile,-Communities,-Post,-Chat,-MyCommunities";
+
+    /**
+     * Sets every recommended setting now, even if the user changed it before: MorpheApp's Home feed tabs on,
+     * redditpatch's RIF bottom toolbar on, and MorpheApp's navigation bar to Home, Refresh, Anon, Inbox, Profile.
+     */
     public static void applyRecommended(Context context) {
         for (String[] setting : RECOMMENDED) {
             setMorpheBoolean(context, setting[0], setting[2], Boolean.parseBoolean(setting[1]));
         }
+        RedditPatchSettings.setRifBottomToolbarEnabled(true);
+        setMorphe(context, KEY_NAVIGATION_BAR_TABS, FIELD_NAVIGATION_BAR_TABS, RECOMMENDED_NAVIGATION_BAR);
     }
 
     /** Restarts Reddit so MorpheApp reads its settings again. */
@@ -114,23 +129,31 @@ public final class MorpheDefaults {
     }
 
     private static void setMorpheBoolean(Context context, String key, String field, boolean value) {
+        setMorphe(context, key, field, Boolean.valueOf(value));
+    }
+
+    /** Saves a Boolean or String MorpheApp setting, through MorpheApp when it is loaded so its screens agree. */
+    private static void setMorphe(Context context, String key, String field, Object value) {
         if (context == null) return;
         try {
             if (saveThroughMorphe(field, value)) return;
         } catch (Throwable t) {
             Log.w(TAG, "Saving " + key + " directly", t);
         }
-        context.getApplicationContext().getSharedPreferences(MORPHE_PREFS, Context.MODE_PRIVATE)
-            .edit().putBoolean(key, value).commit();
+        SharedPreferences.Editor editor = context.getApplicationContext()
+            .getSharedPreferences(MORPHE_PREFS, Context.MODE_PRIVATE).edit();
+        if (value instanceof Boolean) editor.putBoolean(key, (Boolean) value);
+        else editor.putString(key, String.valueOf(value));
+        editor.commit();
     }
 
-    private static boolean saveThroughMorphe(String field, boolean value) throws Exception {
+    private static boolean saveThroughMorphe(String field, Object value) throws Exception {
         ClassLoader loader = MorpheDefaults.class.getClassLoader();
         if (!morpheContextReady(loader)) return false;
         Object setting = Class.forName(MORPHE_SETTINGS_CLASS, true, loader).getField(field).get(null);
         if (setting == null) return false;
         Class<?> base = Class.forName("app.morphe.extension.shared.settings.Setting", false, loader);
-        base.getMethod("save", Object.class).invoke(setting, Boolean.valueOf(value));
+        base.getMethod("save", Object.class).invoke(setting, value);
         return true;
     }
 

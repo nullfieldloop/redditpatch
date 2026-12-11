@@ -199,10 +199,11 @@ public final class MorpheSettingsBridge {
             apply.setKey("redditpatch_morphe_apply_recommended");
             apply.setPersistent(false);
             apply.setTitle("Apply recommended Morphe settings");
-            apply.setSummary("Turns Home feed tabs back on, even if you changed it, then offers to restart Reddit");
+            apply.setSummary("Home feed tabs on, RIF bottom toolbar on, navigation bar set to Home, Refresh, Anon, "
+                + "Inbox, Profile. Overrides your changes, then offers to restart Reddit");
             apply.setOnPreferenceClickListener(p -> {
                 MorpheDefaults.applyRecommended(ctx);
-                setChecked(page, "morphe_home_feed_tabs", MorpheDefaults.isHomeFeedTabsEnabled(ctx));
+                refreshPage(page);
                 new AlertDialog.Builder(ctx)
                     .setTitle("Recommended settings applied")
                     .setMessage("Restart Reddit now so they take effect?")
@@ -387,6 +388,7 @@ public final class MorpheSettingsBridge {
         Preference filterList = page.findPreference("redditpatch_rall_subreddit_filter_list");
         if (filterList != null) filterList.setSummary(SubredditFilterEditor.summary());
         setChecked(page, "persistent_incognito", RedditPatchSettings.isPersistentIncognitoEnabled());
+        setChecked(page, "rif_bottom_toolbar", RedditPatchSettings.isRifBottomToolbarEnabled());
     }
 
     private static void setChecked(PreferenceScreen page, String key, boolean value) {

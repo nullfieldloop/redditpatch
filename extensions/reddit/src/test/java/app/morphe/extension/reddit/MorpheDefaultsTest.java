@@ -27,4 +27,18 @@ public class MorpheDefaultsTest {
         assertEquals("true", MorpheDefaults.RECOMMENDED[0][1]);
         assertEquals("HOME_FEED_TABS", MorpheDefaults.RECOMMENDED[0][2]);
     }
+
+    @Test
+    public void navigationBarShowsRefreshAndAnonWithinMorpheLimit() {
+        int shown = 0;
+        boolean inbox = false;
+        for (String tab : MorpheDefaults.RECOMMENDED_NAVIGATION_BAR.split(",")) {
+            if (tab.startsWith("-")) continue;
+            // Reddit has one of UnifiedInbox / Inbox, never both.
+            if (tab.endsWith("Inbox")) { if (inbox) continue; inbox = true; }
+            shown++;
+        }
+        assertTrue("Morphe shows at most 5 tabs", shown <= 5);
+        assertTrue(MorpheDefaults.RECOMMENDED_NAVIGATION_BAR.startsWith("Home,Answers,Games,"));
+    }
 }

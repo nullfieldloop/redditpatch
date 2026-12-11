@@ -70,7 +70,7 @@ public class MorpheSettingsActivity extends Activity {
                     .setTitle("Recommended settings applied")
                     .setMessage("Restart Reddit now so they take effect?")
                     .setPositiveButton("Restart", (d, w) -> MorpheDefaults.restartApp(this))
-                    .setNegativeButton("Later", null)
+                    .setNegativeButton("Later", (d, w) -> recreate())
                     .show();
             });
             root.addView(applyBtn);
