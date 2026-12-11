@@ -230,11 +230,11 @@ public final class MorpheSettingsBridge {
             return true;
         });
 
-        sw(ctx, rall, "rall_subreddit_filter", "Filter subreddits",
-            "Hide posts from chosen subreddits in r/all and other mixed feeds",
+        sw(ctx, rall, "rall_subreddit_filter", "Filter subreddits in r/all",
+            "Hide posts from the subreddits below in r/all and multi-subreddit feeds opened from it",
             RAllFeedHelper.isSubredditFilterEnabled(), RAllFeedHelper::setSubredditFilterEnabled);
-        sw(ctx, rall, "main_feed_subreddit_filter", "Filter them in Home and Popular",
-            "Also hide the filtered subreddits in Reddit's own feeds (needs the Subreddit filter patch)",
+        sw(ctx, rall, "main_feed_subreddit_filter", "Filter subreddits in Home and Popular",
+            "Hide posts from the subreddits below in Reddit's own feeds too",
             RAllFeedHelper.isMainFeedSubredditFilterEnabled(), RAllFeedHelper::setMainFeedSubredditFilterEnabled);
         Preference filterList = new Preference(ctx);
         filterList.setKey("redditpatch_rall_subreddit_filter_list");
