@@ -9,6 +9,7 @@ package app.morphe.patches.reddit
 import app.morphe.patches.reddit.ad.resolveHideAdsTargets
 import app.morphe.patches.reddit.layout.clutter.resolveHideClutterTargets
 import app.morphe.patches.reddit.layout.density.resolveListingViewModeToEnum
+import app.morphe.patches.reddit.layout.filter.resolveListingConstructor
 import app.morphe.patches.reddit.layout.media.resolveDisableAutoplayTargets
 import app.morphe.patches.reddit.layout.navigation.resolveBottomNavTargets
 import app.morphe.patches.reddit.layout.navigation.resolveDisableAutoRefreshTargets
@@ -65,6 +66,7 @@ class BuildCompatibilityTest {
         resolveHideClutterTargets(classes)
         resolveListingViewModeToEnum(classes)
         resolveApplicationOnCreate(classes)
+        resolveListingConstructor(classes)
 
         assertEquals(expected.previewAutoplayClass, resolveDisableAutoplayTargets(classes).previewAutoplayGetter.definingClass)
         assertEquals(expected.autoRefresh, resolveDisableAutoRefreshTargets(classes).homePagerAutoRefresh.name)

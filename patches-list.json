@@ -195,7 +195,7 @@
               "versionCodes": null,
               "isExperimental": false,
               "minSdk": 32,
-              "description": null
+              "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
             }
           ]
         }
