@@ -56,8 +56,21 @@ Morphe bundle the same options open as a standalone screen.
    `Hide ads`, `Sanitize sharing links`, `Disable home feed auto-refresh`, …).
 2. Add **`https://github.com/nullfieldloop/redditpatch`** as an additional patch source in
    **Morphe Manager → Patch sources**.
-3. Patch `com.reddit.frontpage` `2026.49.0` (`.apkm`). redditpatch's patches are enabled by default and don't
-   overlap with `MorpheApp/morphe-patches`.
+3. Patch `com.reddit.frontpage` `2026.49.0` (`.apkm`). redditpatch's patches are enabled by default.
+
+#### Recommended setup with Morphe Patches
+
+Both bundles change some of the same screens, so a few choices matter:
+
+| Area | Recommendation |
+| --- | --- |
+| Side-by-side install | Turn on Morphe's **Clone app** to install next to the official Reddit app. Sign-in works with it. |
+| App name | Use **one** of redditpatch's **Change app name** or Morphe's **Custom branding name for Reddit**. If both are on, redditpatch's name wins. |
+| Home tabs | Reddit may show its newer Home without For You / Following tabs. In **Morphe settings → Navigation**, turn on **Home feed tabs** (or **Disable modern home UI**) to get the tabs back. r/all is always in the sidebar either way (**r/all in sidebar**). |
+| Bottom bar | Morphe's **Edit navigation bar** (Morphe settings → Navigation) and redditpatch's **RIF bottom toolbar** setting both change the bottom bar. Use one of them. |
+
+`scripts/check_stack.sh` patches Reddit with every default patch of both bundles and lists the Reddit methods both
+change; see [Building & verifying](#building--verifying).
 
 > Reddit published 2026.49.0 as two builds, 2649050 (APKMirror's "3arch, 6dpi" bundle) and 2649001 (arm64 only,
 > the one **Help me find it** leads to). The patches work on both, but **2649050 is recommended**: on 2649001 the
@@ -86,8 +99,9 @@ java -jar morphe-desktop.jar patch \
   com.reddit.frontpage_2026.49.0.apkm
 ```
 
-`scripts/build_rif_stacked.sh` builds the full RIF-style stack used for testing, using the bundle for the version in
-`gradle.properties`.
+`scripts/build_rif_stacked.sh` builds the stack used for on-device testing with the bundle for the version in
+`gradle.properties`. By default (`PATCH_SET=manager`) it applies every default patch of both bundles plus Morphe's
+Clone app, as Morphe Manager does; `PATCH_SET=curated` applies only the patches listed in the script.
 
 ## Building & verifying
 
@@ -97,6 +111,17 @@ java -jar morphe-desktop.jar patch \
 ```
 
 CI runs the same checks on every pull request and fails if `patches-list.json` is out of date.
+
+To check that redditpatch stacks on Morphe Patches (needs the `morphe-desktop` jar, the Morphe Patches `.mpp` and a
+Reddit `.apkm`; see the variables at the top of the script):
+
+```bash
+scripts/check_stack.sh com.reddit.frontpage_2026.49.0-2649050.apkm [more .apkm ...]
+```
+
+It patches each `.apkm` with Morphe Patches' defaults, with redditpatch's defaults, and with both plus Clone app. It
+fails if any patch fails, and lists the Reddit methods that both bundles change: those are where they can clash, so
+check them on a device.
 
 ## Releases
 
