@@ -6,10 +6,13 @@
 
 package app.morphe.extension.reddit;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
 import android.util.Log;
 
 import java.lang.reflect.Field;
@@ -89,14 +92,36 @@ public final class MorpheDefaults {
 
     /** Sets MorpheApp's "Home feed tabs" setting, through MorpheApp when it is loaded so its screen agrees. */
     public static void setHomeFeedTabsEnabled(Context context, boolean enabled) {
+        setMorpheBoolean(context, KEY_HOME_FEED_TABS, FIELD_HOME_FEED_TABS, enabled);
+    }
+
+    /** Sets every recommended MorpheApp setting now, even if the user changed it before. */
+    public static void applyRecommended(Context context) {
+        for (String[] setting : RECOMMENDED) {
+            setMorpheBoolean(context, setting[0], setting[2], Boolean.parseBoolean(setting[1]));
+        }
+    }
+
+    /** Restarts Reddit so MorpheApp reads its settings again. */
+    public static void restartApp(Activity activity) {
+        if (activity == null) return;
+        Intent launch = activity.getPackageManager().getLaunchIntentForPackage(activity.getPackageName());
+        if (launch == null) return;
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        activity.startActivity(launch);
+        activity.finishAffinity();
+        Process.killProcess(Process.myPid());
+    }
+
+    private static void setMorpheBoolean(Context context, String key, String field, boolean value) {
         if (context == null) return;
         try {
-            if (saveThroughMorphe(FIELD_HOME_FEED_TABS, enabled)) return;
+            if (saveThroughMorphe(field, value)) return;
         } catch (Throwable t) {
-            Log.w(TAG, "Saving Home feed tabs directly", t);
+            Log.w(TAG, "Saving " + key + " directly", t);
         }
         context.getApplicationContext().getSharedPreferences(MORPHE_PREFS, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY_HOME_FEED_TABS, enabled).commit();
+            .edit().putBoolean(key, value).commit();
     }
 
     private static boolean saveThroughMorphe(String field, boolean value) throws Exception {

@@ -7,6 +7,7 @@
 package app.morphe.extension.reddit;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -57,8 +58,22 @@ public class MorpheSettingsActivity extends Activity {
         root.addView(header);
 
         if (MorpheDefaults.isMorpheInstalled()) {
-            addSwitch(root, pad, "Home feed tabs (Morphe, restart to apply)", MorpheDefaults.isHomeFeedTabsEnabled(this),
-                enabled -> MorpheDefaults.setHomeFeedTabsEnabled(this, enabled));
+            Switch homeTabs = addSwitch(root, pad, "Home feed tabs (Morphe, restart to apply)",
+                MorpheDefaults.isHomeFeedTabsEnabled(this), enabled -> MorpheDefaults.setHomeFeedTabsEnabled(this, enabled));
+            Button applyBtn = new Button(this);
+            applyBtn.setAllCaps(false);
+            applyBtn.setText("Apply recommended Morphe settings");
+            applyBtn.setOnClickListener(v -> {
+                MorpheDefaults.applyRecommended(this);
+                homeTabs.setChecked(MorpheDefaults.isHomeFeedTabsEnabled(this));
+                new AlertDialog.Builder(this)
+                    .setTitle("Recommended settings applied")
+                    .setMessage("Restart Reddit now so they take effect?")
+                    .setPositiveButton("Restart", (d, w) -> MorpheDefaults.restartApp(this))
+                    .setNegativeButton("Later", null)
+                    .show();
+            });
+            root.addView(applyBtn);
         }
 
         Switch incognitoSwitch = new Switch(this);

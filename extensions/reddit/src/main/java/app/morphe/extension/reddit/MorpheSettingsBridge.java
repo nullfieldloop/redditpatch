@@ -7,6 +7,7 @@
 package app.morphe.extension.reddit;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Application;
 import android.app.Fragment;
 import android.content.Context;
@@ -194,6 +195,23 @@ public final class MorpheSettingsBridge {
                     + "Has no effect while Disable modern home UI is on. Restart Reddit to apply",
                 MorpheDefaults.isHomeFeedTabsEnabled(ctx),
                 enabled -> MorpheDefaults.setHomeFeedTabsEnabled(ctx, enabled));
+            Preference apply = new Preference(ctx);
+            apply.setKey("redditpatch_morphe_apply_recommended");
+            apply.setPersistent(false);
+            apply.setTitle("Apply recommended Morphe settings");
+            apply.setSummary("Turns Home feed tabs back on, even if you changed it, then offers to restart Reddit");
+            apply.setOnPreferenceClickListener(p -> {
+                MorpheDefaults.applyRecommended(ctx);
+                setChecked(page, "morphe_home_feed_tabs", MorpheDefaults.isHomeFeedTabsEnabled(ctx));
+                new AlertDialog.Builder(ctx)
+                    .setTitle("Recommended settings applied")
+                    .setMessage("Restart Reddit now so they take effect?")
+                    .setPositiveButton("Restart", (d, w) -> MorpheDefaults.restartApp(ctx))
+                    .setNegativeButton("Later", null)
+                    .show();
+                return true;
+            });
+            home.addPreference(apply);
         }
 
         PreferenceCategory rall = category(ctx, page, "r/all");
