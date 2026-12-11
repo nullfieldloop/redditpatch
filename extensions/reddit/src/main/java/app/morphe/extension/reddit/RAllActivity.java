@@ -3141,15 +3141,22 @@ public final class RAllActivity extends Activity {
     private void bindInlineMedia(LinearLayout box, List<RAllMediaLinks.Media> media, int maxWidth, String title) {
         stopAnimations(box);
         box.removeAllViews();
-        if (media == null || media.isEmpty() || !RAllFeedHelper.isInlineMediaEnabled()) {
+        media = RAllFeedHelper.visibleMedia(media);
+        if (media.isEmpty()) {
             box.setVisibility(View.GONE);
             return;
         }
         box.setVisibility(View.VISIBLE);
         final List<String> stills = new ArrayList<>();
-        for (RAllMediaLinks.Media m : media) if (!m.animated && m.url != null) stills.add(m.url);
+        for (RAllMediaLinks.Media m : media) {
+            if (!m.animated && m.url != null && m.openUrl == null) stills.add(m.url);
+        }
         boolean autoplay = RAllFeedHelper.isGifAutoplayEnabled();
         for (RAllMediaLinks.Media m : media) {
+            if (m.card) {
+                box.addView(linkCard(m), linkCardParams(maxWidth));
+                continue;
+            }
             FrameLayout frame = new FrameLayout(this);
             frame.setBackground(RAllUi.rounded(this, C_MEDIA_BG, 10));
             frame.setClipToOutline(true);
@@ -3171,6 +3178,26 @@ public final class RAllActivity extends Activity {
             lp.topMargin = dp(8);
             box.addView(frame, lp);
 
+            if (m.openUrl != null) {
+                // YouTube: thumbnail with a play badge; tapping opens the video in the YouTube app / browser.
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                loadImage(iv, m.url, w);
+                ImageView play = RAllUi.icon(this, RAllUi.Icon.PLAY, Color.WHITE);
+                play.setPadding(dp(12), dp(12), dp(12), dp(12));
+                play.setBackground(RAllUi.circle(RAllUi.SCRIM));
+                frame.addView(play, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER));
+                TextView badge = RAllUi.text(this, 11, Color.WHITE, true);
+                badge.setText("YouTube");
+                badge.setPadding(dp(8), dp(2), dp(8), dp(2));
+                badge.setBackground(RAllUi.pill(this, RAllUi.SCRIM));
+                FrameLayout.LayoutParams bLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START);
+                bLp.setMargins(dp(8), 0, 0, dp(8));
+                frame.addView(badge, bLp);
+                String open = m.openUrl;
+                frame.setOnClickListener(v -> handleLink(open));
+                continue;
+            }
             if (!m.animated) {
                 loadImage(iv, m.url, w);
                 frame.setOnClickListener(v -> showImageViewer(stills, Math.max(0, stills.indexOf(m.url)), title));
@@ -3205,6 +3232,31 @@ public final class RAllActivity extends Activity {
                 frame.setOnClickListener(v -> showLoopingVideo(m.mp4, m.poster, title));
             }
         }
+    }
+
+    /** Text card for a link with no preview image (Instagram); tapping opens it. */
+    private View linkCard(RAllMediaLinks.Media m) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(12), dp(10), dp(12), dp(10));
+        card.setBackground(RAllUi.ripple(RAllUi.rounded(this, C_MEDIA_BG, 10)));
+        TextView site = RAllUi.text(this, 13, C_TEXT, true);
+        site.setText(RAllMediaLinks.SOURCE_INSTAGRAM.equals(m.source) ? "Instagram" : "Link");
+        TextView url = RAllUi.text(this, 12, RAllUi.LINK, false);
+        url.setText(m.openUrl.replaceFirst("(?i)^https?://(www\\.)?", ""));
+        url.setSingleLine(true);
+        url.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        card.addView(site);
+        card.addView(url);
+        String open = m.openUrl;
+        card.setOnClickListener(v -> handleLink(open));
+        return card;
+    }
+
+    private LinearLayout.LayoutParams linkCardParams(int maxWidth) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(maxWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8);
+        return lp;
     }
 
     /** Full-screen looping, silent player for GIF-style MP4s. */
@@ -3251,7 +3303,8 @@ public final class RAllActivity extends Activity {
             sb.removeSpan(images[i]);
             if (st >= 0 && en > st) sb.delete(st, en);
         }
-        boolean stripMedia = shown != null && !shown.isEmpty() && RAllFeedHelper.isInlineMediaEnabled();
+        shown = RAllFeedHelper.visibleMedia(shown);
+        boolean stripMedia = !shown.isEmpty();
         URLSpan[] spans = sb.getSpans(0, sb.length(), URLSpan.class);
         for (int i = spans.length - 1; i >= 0; i--) {
             URLSpan span = spans[i];

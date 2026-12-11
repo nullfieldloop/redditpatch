@@ -13,6 +13,7 @@ import android.content.Context;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -27,13 +28,27 @@ public class MorpheSettingsActivity extends Activity {
         void set(boolean value);
     }
 
-    private void addSwitch(LinearLayout root, int pad, String label, boolean checked, Setter setter) {
+    private Switch addSwitch(LinearLayout root, int pad, String label, boolean checked, Setter setter) {
         Switch sw = new Switch(this);
         sw.setText(label);
         sw.setChecked(checked);
         sw.setPadding(0, pad / 2, 0, pad / 2);
         sw.setOnCheckedChangeListener((b, isChecked) -> setter.set(isChecked));
         root.addView(sw);
+        return sw;
+    }
+
+    /** An indented checkbox under a switch. */
+    private CheckBox addCheckBox(LinearLayout root, int pad, String label, boolean checked, Setter setter) {
+        CheckBox box = new CheckBox(this);
+        box.setText(label);
+        box.setChecked(checked);
+        box.setOnCheckedChangeListener((b, isChecked) -> setter.set(isChecked));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = pad;
+        root.addView(box, lp);
+        return box;
     }
 
     @Override
@@ -145,8 +160,23 @@ public class MorpheSettingsActivity extends Activity {
         root.addView(returnSwitch);
         addSwitch(root, pad, "Open user profiles inside r/all", RAllFeedHelper.isProfilesInsideEnabled(),
             RAllFeedHelper::setProfilesInsideEnabled);
-        addSwitch(root, pad, "Show images & GIFs in comments and text posts", RAllFeedHelper.isInlineMediaEnabled(),
-            RAllFeedHelper::setInlineMediaEnabled);
+        Switch mediaSwitch = addSwitch(root, pad, "Show media in comments and text posts",
+            RAllFeedHelper.isInlineMediaEnabled(), RAllFeedHelper::setInlineMediaEnabled);
+        CheckBox[] mediaBoxes = {
+            addCheckBox(root, pad, "Reddit images & GIFs", RAllFeedHelper.isMediaRedditEnabled(),
+                RAllFeedHelper::setMediaRedditEnabled),
+            addCheckBox(root, pad, "Giphy, imgur & other image sites", RAllFeedHelper.isMediaOtherEnabled(),
+                RAllFeedHelper::setMediaOtherEnabled),
+            addCheckBox(root, pad, "YouTube previews", RAllFeedHelper.isMediaYoutubeEnabled(),
+                RAllFeedHelper::setMediaYoutubeEnabled),
+            addCheckBox(root, pad, "Instagram link cards", RAllFeedHelper.isMediaInstagramEnabled(),
+                RAllFeedHelper::setMediaInstagramEnabled),
+        };
+        for (CheckBox box : mediaBoxes) box.setEnabled(mediaSwitch.isChecked());
+        mediaSwitch.setOnCheckedChangeListener((b, isChecked) -> {
+            RAllFeedHelper.setInlineMediaEnabled(isChecked);
+            for (CheckBox box : mediaBoxes) box.setEnabled(isChecked);
+        });
         addSwitch(root, pad, "Autoplay GIFs in r/all", RAllFeedHelper.isGifAutoplayEnabled(),
             RAllFeedHelper::setGifAutoplayEnabled);
         addSwitch(root, pad, "\"Forward to r/all\" bar on the home screen", RAllFeedHelper.isForwardBarEnabled(),

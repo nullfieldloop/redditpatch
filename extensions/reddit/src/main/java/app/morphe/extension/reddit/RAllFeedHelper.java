@@ -58,6 +58,10 @@ public final class RAllFeedHelper {
     static final String KEY_OPEN_POSTS_INSIDE = "open_posts_inside_rall";
     static final String KEY_INLINE_MEDIA = "rall_inline_media";
     static final String KEY_GIF_AUTOPLAY = "rall_gif_autoplay";
+    static final String KEY_MEDIA_REDDIT = "rall_media_reddit";
+    static final String KEY_MEDIA_OTHER = "rall_media_other";
+    static final String KEY_MEDIA_YOUTUBE = "rall_media_youtube";
+    static final String KEY_MEDIA_INSTAGRAM = "rall_media_instagram";
     static final String KEY_HIDE_FORWARD_ON_SCROLL = "rall_hide_forward_on_scroll";
     static final String KEY_FORWARD_BAR = "rall_forward_bar";
     static final String KEY_PROFILES_INSIDE = "rall_profiles_inside";
@@ -276,6 +280,27 @@ public final class RAllFeedHelper {
     /** Show images / GIFs embedded in comments and text posts instead of bare links. */
     public static boolean isInlineMediaEnabled() { return flag(KEY_INLINE_MEDIA, true); }
     public static void setInlineMediaEnabled(boolean v) { setFlag(KEY_INLINE_MEDIA, v); }
+
+    /** Per-source checkboxes under "Show media in comments and text posts"; unchecked sources stay links. */
+    public static boolean isMediaRedditEnabled() { return flag(KEY_MEDIA_REDDIT, true); }
+    public static void setMediaRedditEnabled(boolean v) { setFlag(KEY_MEDIA_REDDIT, v); }
+    public static boolean isMediaOtherEnabled() { return flag(KEY_MEDIA_OTHER, true); }
+    public static void setMediaOtherEnabled(boolean v) { setFlag(KEY_MEDIA_OTHER, v); }
+    public static boolean isMediaYoutubeEnabled() { return flag(KEY_MEDIA_YOUTUBE, true); }
+    public static void setMediaYoutubeEnabled(boolean v) { setFlag(KEY_MEDIA_YOUTUBE, v); }
+    public static boolean isMediaInstagramEnabled() { return flag(KEY_MEDIA_INSTAGRAM, true); }
+    public static void setMediaInstagramEnabled(boolean v) { setFlag(KEY_MEDIA_INSTAGRAM, v); }
+
+    /** The inline media to show for a comment or text post under the current settings (empty when off). */
+    public static java.util.List<RAllMediaLinks.Media> visibleMedia(java.util.List<RAllMediaLinks.Media> media) {
+        if (media == null || media.isEmpty() || !isInlineMediaEnabled()) return java.util.Collections.emptyList();
+        java.util.Set<String> enabled = new java.util.HashSet<>();
+        if (isMediaRedditEnabled()) enabled.add(RAllMediaLinks.SOURCE_REDDIT);
+        if (isMediaOtherEnabled()) enabled.add(RAllMediaLinks.SOURCE_OTHER);
+        if (isMediaYoutubeEnabled()) enabled.add(RAllMediaLinks.SOURCE_YOUTUBE);
+        if (isMediaInstagramEnabled()) enabled.add(RAllMediaLinks.SOURCE_INSTAGRAM);
+        return RAllMediaLinks.filterBySource(media, enabled);
+    }
 
     /** Animate GIFs in r/all without a tap. Off by default (autoplay stays opt-in). */
     public static boolean isGifAutoplayEnabled() { return flag(KEY_GIF_AUTOPLAY, false); }

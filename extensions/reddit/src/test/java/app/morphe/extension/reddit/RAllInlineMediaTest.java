@@ -37,6 +37,7 @@ public class RAllInlineMediaTest {
             "![gif](giphy|26uf3jBfDsyOYz8sM|downsized) ![gif](giphy|26ufcnltsOXJlsMdq)", null);
         assertEquals(2, media.size());
         assertEquals("https://media.giphy.com/media/26uf3jBfDsyOYz8sM/giphy.gif", media.get(0).url);
+        assertEquals(RAllMediaLinks.SOURCE_OTHER, media.get(0).source);
         assertEquals(200, media.get(0).width);
         assertEquals("https://media.giphy.com/media/26ufcnltsOXJlsMdq/giphy.gif", media.get(1).url);
     }
@@ -50,6 +51,7 @@ public class RAllInlineMediaTest {
         List<RAllMediaLinks.Media> media = RAllComments.inlineMedia(meta, "![img](abc123) ![img](def456)", null);
         assertEquals(2, media.size());
         assertEquals("https://i.redd.it/abc123.png", media.get(0).url);
+        assertEquals(RAllMediaLinks.SOURCE_REDDIT, media.get(0).source);
         assertEquals("https://preview.redd.it/def456.jpg?width=10&s=x", media.get(1).url);
     }
 

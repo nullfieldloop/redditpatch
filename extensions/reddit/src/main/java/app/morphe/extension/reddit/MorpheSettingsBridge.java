@@ -16,11 +16,13 @@ import android.os.Handler;
 import android.os.Looper;
 import android.preference.ListPreference;
 import android.preference.Preference;
+import android.preference.CheckBoxPreference;
 import android.preference.PreferenceCategory;
 import android.preference.PreferenceFragment;
 import android.preference.PreferenceGroup;
 import android.preference.PreferenceScreen;
 import android.preference.SwitchPreference;
+import android.preference.TwoStatePreference;
 import android.view.View;
 import android.widget.ListAdapter;
 import android.widget.ListView;
@@ -199,9 +201,20 @@ public final class MorpheSettingsBridge {
         sw(ctx, rall, "rall_profiles_inside", "Open user profiles inside r/all",
             "Tap u/name to see their posts without leaving r/all",
             RAllFeedHelper.isProfilesInsideEnabled(), RAllFeedHelper::setProfilesInsideEnabled);
-        sw(ctx, rall, "rall_inline_media", "Show images & GIFs in comments and text posts",
-            "Instead of bare links (i.redd.it, preview.redd.it, imgur, giphy)",
+        sw(ctx, rall, "rall_inline_media", "Show media in comments and text posts",
+            "Instead of bare links, for the sites ticked below",
             RAllFeedHelper.isInlineMediaEnabled(), RAllFeedHelper::setInlineMediaEnabled);
+        cb(ctx, rall, "rall_media_reddit", "rall_inline_media", "Reddit images & GIFs",
+            "i.redd.it, preview.redd.it and images uploaded in comments",
+            RAllFeedHelper.isMediaRedditEnabled(), RAllFeedHelper::setMediaRedditEnabled);
+        cb(ctx, rall, "rall_media_other", "rall_inline_media", "Giphy, imgur & other image sites", null,
+            RAllFeedHelper.isMediaOtherEnabled(), RAllFeedHelper::setMediaOtherEnabled);
+        cb(ctx, rall, "rall_media_youtube", "rall_inline_media", "YouTube previews",
+            "Thumbnail that opens the video in YouTube",
+            RAllFeedHelper.isMediaYoutubeEnabled(), RAllFeedHelper::setMediaYoutubeEnabled);
+        cb(ctx, rall, "rall_media_instagram", "rall_inline_media", "Instagram link cards",
+            "A tidy card that opens the post in Instagram",
+            RAllFeedHelper.isMediaInstagramEnabled(), RAllFeedHelper::setMediaInstagramEnabled);
         sw(ctx, rall, "rall_gif_autoplay", "Autoplay GIFs in r/all",
             "Off: GIFs show a still frame until tapped",
             RAllFeedHelper.isGifAutoplayEnabled(), RAllFeedHelper::setGifAutoplayEnabled);
@@ -328,6 +341,23 @@ public final class MorpheSettingsBridge {
         });
     }
 
+    /** A checkbox under a switch ({@code parentKey}); greyed out while that switch is off. */
+    private static void cb(Context ctx, PreferenceGroup parent, String key, String parentKey, String title,
+                           String summary, boolean checked, Setter setter) {
+        CheckBoxPreference c = new CheckBoxPreference(ctx);
+        c.setKey("redditpatch_" + key);
+        c.setPersistent(false);
+        c.setTitle(title);
+        if (summary != null) c.setSummary(summary);
+        parent.addPreference(c);
+        c.setChecked(checked);
+        c.setDependency("redditpatch_" + parentKey);
+        c.setOnPreferenceChangeListener((p, value) -> {
+            setter.set(Boolean.TRUE.equals(value));
+            return true;
+        });
+    }
+
     /** Re-reads values that may have been changed elsewhere (e.g. from the r/all ⋮ menu). */
     private static void refreshPage(PreferenceScreen page) {
         setChecked(page, "rall_separate_tab", RAllFeedHelper.isSeparateTabEnabled());
@@ -335,6 +365,10 @@ public final class MorpheSettingsBridge {
         setChecked(page, "rall_return", RAllFeedHelper.isReturnToRAllEnabled());
         setChecked(page, "rall_profiles_inside", RAllFeedHelper.isProfilesInsideEnabled());
         setChecked(page, "rall_inline_media", RAllFeedHelper.isInlineMediaEnabled());
+        setChecked(page, "rall_media_reddit", RAllFeedHelper.isMediaRedditEnabled());
+        setChecked(page, "rall_media_other", RAllFeedHelper.isMediaOtherEnabled());
+        setChecked(page, "rall_media_youtube", RAllFeedHelper.isMediaYoutubeEnabled());
+        setChecked(page, "rall_media_instagram", RAllFeedHelper.isMediaInstagramEnabled());
         setChecked(page, "rall_gif_autoplay", RAllFeedHelper.isGifAutoplayEnabled());
         setChecked(page, "rall_forward_bar", RAllFeedHelper.isForwardBarEnabled());
         setChecked(page, "rall_hide_forward_on_scroll", RAllFeedHelper.isHideForwardOnScrollEnabled());
@@ -350,7 +384,7 @@ public final class MorpheSettingsBridge {
 
     private static void setChecked(PreferenceScreen page, String key, boolean value) {
         Preference p = page.findPreference("redditpatch_" + key);
-        if (p instanceof SwitchPreference) ((SwitchPreference) p).setChecked(value);
+        if (p instanceof TwoStatePreference) ((TwoStatePreference) p).setChecked(value);
     }
 
     /** Gives the new sub-page Morphe's toolbar/styling, the same way Morphe decorates its own pages. */

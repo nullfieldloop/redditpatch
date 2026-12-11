@@ -164,6 +164,7 @@ public final class RAllComments {
 
         RAllMediaLinks.Media media = new RAllMediaLinks.Media();
         media.key = RAllMediaLinks.keyOfMetadataId(id);
+        media.source = link != null ? RAllMediaLinks.SOURCE_OTHER : RAllMediaLinks.SOURCE_REDDIT;
         if (src != null) {
             media.width = src.optInt("x", 0);
             media.height = src.optInt("y", 0);
