@@ -39,6 +39,6 @@ public class MorpheDefaultsTest {
             shown++;
         }
         assertTrue("Morphe shows at most 5 tabs", shown <= 5);
-        assertTrue(MorpheDefaults.RECOMMENDED_NAVIGATION_BAR.startsWith("Home,Answers,Games,"));
+        assertTrue(MorpheDefaults.RECOMMENDED_NAVIGATION_BAR.startsWith("Home,Answers,Games,Profile,-"));
     }
 }

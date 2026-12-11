@@ -103,11 +103,11 @@ public final class MorpheDefaults {
      * redditpatch's Refresh and Anon buttons are Reddit's Answers and Games tabs, so they must be listed as shown.
      */
     static final String RECOMMENDED_NAVIGATION_BAR =
-        "Home,Answers,Games,UnifiedInbox,Inbox,Profile,-Communities,-Post,-Chat,-MyCommunities";
+        "Home,Answers,Games,Profile,-UnifiedInbox,-Inbox,-Communities,-Post,-Chat,-MyCommunities";
 
     /**
      * Sets every recommended setting now, even if the user changed it before: MorpheApp's Home feed tabs on,
-     * redditpatch's RIF bottom toolbar on, and MorpheApp's navigation bar to Home, Refresh, Anon, Inbox, Profile.
+     * redditpatch's RIF bottom toolbar on, and MorpheApp's navigation bar to Home, Refresh, Anon, Profile.
      */
     public static void applyRecommended(Context context) {
         for (String[] setting : RECOMMENDED) {

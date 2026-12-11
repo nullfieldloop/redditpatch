@@ -200,7 +200,7 @@ public final class MorpheSettingsBridge {
             apply.setPersistent(false);
             apply.setTitle("Apply recommended Morphe settings");
             apply.setSummary("Home feed tabs on, RIF bottom toolbar on, navigation bar set to Home, Refresh, Anon, "
-                + "Inbox, Profile. Overrides your changes, then offers to restart Reddit");
+                + "Profile. Overrides your changes, then offers to restart Reddit");
             apply.setOnPreferenceClickListener(p -> {
                 MorpheDefaults.applyRecommended(ctx);
                 refreshPage(page);
