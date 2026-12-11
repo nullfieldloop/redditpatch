@@ -56,6 +56,11 @@ public class MorpheSettingsActivity extends Activity {
         header.setTypeface(null, Typeface.BOLD);
         root.addView(header);
 
+        if (MorpheDefaults.isMorpheInstalled()) {
+            addSwitch(root, pad, "Home feed tabs (Morphe, restart to apply)", MorpheDefaults.isHomeFeedTabsEnabled(this),
+                enabled -> MorpheDefaults.setHomeFeedTabsEnabled(this, enabled));
+        }
+
         Switch incognitoSwitch = new Switch(this);
         incognitoSwitch.setText("Persistent Anonymous (Incognito) browsing");
         incognitoSwitch.setChecked(RedditPatchSettings.isPersistentIncognitoEnabled());

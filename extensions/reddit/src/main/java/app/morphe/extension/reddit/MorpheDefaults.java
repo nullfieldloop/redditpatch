@@ -72,6 +72,50 @@ public final class MorpheDefaults {
         }
     }
 
+    static final String KEY_HOME_FEED_TABS = "morphe_home_feed_tabs";
+    private static final String FIELD_HOME_FEED_TABS = "HOME_FEED_TABS";
+
+    /** True when MorpheApp/morphe-patches' Reddit settings are in this app. */
+    public static boolean isMorpheInstalled() {
+        return isPresent(MORPHE_SETTINGS_CLASS, MorpheDefaults.class.getClassLoader());
+    }
+
+    /** MorpheApp's "Home feed tabs" setting (Morphe settings → Feed → Home tabs). */
+    public static boolean isHomeFeedTabsEnabled(Context context) {
+        if (context == null) return false;
+        return context.getApplicationContext().getSharedPreferences(MORPHE_PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_HOME_FEED_TABS, false);
+    }
+
+    /** Sets MorpheApp's "Home feed tabs" setting, through MorpheApp when it is loaded so its screen agrees. */
+    public static void setHomeFeedTabsEnabled(Context context, boolean enabled) {
+        if (context == null) return;
+        try {
+            if (saveThroughMorphe(FIELD_HOME_FEED_TABS, enabled)) return;
+        } catch (Throwable t) {
+            Log.w(TAG, "Saving Home feed tabs directly", t);
+        }
+        context.getApplicationContext().getSharedPreferences(MORPHE_PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_HOME_FEED_TABS, enabled).commit();
+    }
+
+    private static boolean saveThroughMorphe(String field, boolean value) throws Exception {
+        ClassLoader loader = MorpheDefaults.class.getClassLoader();
+        if (!morpheContextReady(loader)) return false;
+        Object setting = Class.forName(MORPHE_SETTINGS_CLASS, true, loader).getField(field).get(null);
+        if (setting == null) return false;
+        Class<?> base = Class.forName("app.morphe.extension.shared.settings.Setting", false, loader);
+        base.getMethod("save", Object.class).invoke(setting, Boolean.valueOf(value));
+        return true;
+    }
+
+    /** MorpheApp's settings need its context to initialise; never be the one to initialise them first. */
+    private static boolean morpheContextReady(ClassLoader loader) throws Exception {
+        Field ctx = Class.forName(MORPHE_UTILS_CLASS, true, loader).getDeclaredField("context");
+        ctx.setAccessible(true);
+        return ctx.get(null) != null;
+    }
+
     private static boolean isPresent(String name, ClassLoader loader) {
         try {
             Class.forName(name, false, loader);
@@ -83,10 +127,7 @@ public final class MorpheDefaults {
 
     private static void reloadLoadedSettings(ClassLoader loader) {
         try {
-            // MorpheApp's settings need its context to initialise; never be the one to initialise them first.
-            Field ctx = Class.forName(MORPHE_UTILS_CLASS, true, loader).getDeclaredField("context");
-            ctx.setAccessible(true);
-            if (ctx.get(null) == null) return;
+            if (!morpheContextReady(loader)) return;
             Class<?> settings = Class.forName(MORPHE_SETTINGS_CLASS, true, loader);
             for (String[] setting : RECOMMENDED) {
                 Object value = settings.getField(setting[2]).get(null);

@@ -187,6 +187,15 @@ public final class MorpheSettingsBridge {
         page.setSummary("r/all, Incognito, RIF toolbar, feed & crash logs");
         root.addPreference(page);
 
+        if (MorpheDefaults.isMorpheInstalled()) {
+            PreferenceCategory home = category(ctx, page, "Home");
+            sw(ctx, home, "morphe_home_feed_tabs", "Home feed tabs",
+                "Show the Home feed tabs. The same switch as Morphe settings → Feed → Home tabs. "
+                    + "Has no effect while Disable modern home UI is on. Restart Reddit to apply",
+                MorpheDefaults.isHomeFeedTabsEnabled(ctx),
+                enabled -> MorpheDefaults.setHomeFeedTabsEnabled(ctx, enabled));
+        }
+
         PreferenceCategory rall = category(ctx, page, "r/all");
         sw(ctx, rall, "rall_separate_tab", "Bring back Popular",
             "Keep the Popular tab and add r/all as its own tab (experimental). Restart Reddit to apply.",
@@ -341,6 +350,7 @@ public final class MorpheSettingsBridge {
 
     /** Re-reads values that may have been changed elsewhere (e.g. from the r/all ⋮ menu). */
     private static void refreshPage(PreferenceScreen page) {
+        setChecked(page, "morphe_home_feed_tabs", MorpheDefaults.isHomeFeedTabsEnabled(RAllFeedHelper.appContext()));
         setChecked(page, "rall_separate_tab", RAllFeedHelper.isSeparateTabEnabled());
         setChecked(page, "rall_sidebar_row", RAllFeedHelper.isSidebarRowEnabled());
         setChecked(page, "rall_open_inside", RAllFeedHelper.isOpenPostsInsideEnabled());
