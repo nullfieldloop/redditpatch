@@ -36,7 +36,7 @@ internal val PACKAGE_NAME_REGEX = Regex("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-
 @Suppress("unused")
 val changeAppNamePatch = patch(
     name = "Change app name",
-    description = "Changes the app name and optionally the package name for side-by-side (clone) installation.",
+    description = "Renames the app, and can change the package name so it installs alongside the official Reddit app.",
     default = false,
 ) {
     compatibleWith(AppCompatibility.Reddit)
@@ -50,7 +50,7 @@ val changeAppNamePatch = patch(
             "Keep original (Reddit)" to "Reddit",
         ),
         title = "App name",
-        description = "Choose 'Reddit (RIF)', keep the original 'Reddit', or enter a custom name.",
+        description = "Pick 'Reddit (RIF)', keep 'Reddit', or type your own name.",
         required = true,
     )
 
@@ -62,7 +62,7 @@ val changeAppNamePatch = patch(
             "Keep original (update in place)" to "",
         ),
         title = "Package name",
-        description = "Set a custom package name to install side-by-side alongside stock Reddit, or leave empty to update in place.",
+        description = "Use a different package name to install alongside the official Reddit app, or leave empty to replace it.",
         required = false,
     )
 

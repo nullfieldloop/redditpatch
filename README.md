@@ -14,7 +14,7 @@ in **Morphe Manager v2.10.2+** and the **`morphe-desktop` CLI**, and also works 
 | Persistent anonymous browsing | On | Incognito stays on until you turn it off, including when opening posts. |
 | Quick anonymous toggle | On | One-tap Incognito without Reddit's confirmation screens. |
 | Hide navigation clutter | On | Hides Games and Reddit Answers in the bottom bar and adds RIF-style Refresh and Incognito tabs. |
-| Hide UI clutter | On | Removes Games, Reddit Pro and Recently Visited from the drawer. |
+| Hide UI clutter | On | Removes Games and Recently Visited from the drawer. |
 | Compact feed density | On | Classic (compact) feed by default; Reddit's view switcher still works. |
 | Disable video autoplay | On | Videos and GIFs don't autoplay. |
 | Morphe settings | On | A **redditpatch** page with every toggle and a crash log viewer. |

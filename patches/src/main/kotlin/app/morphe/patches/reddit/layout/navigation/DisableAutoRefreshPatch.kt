@@ -43,7 +43,9 @@ internal fun resolveDisableAutoRefreshTargets(classes: Collection<ClassDef>): Di
 @Suppress("unused")
 val disableAutoRefreshPatch = patch(
     name = "Disable auto-refresh and back-to-exit refresh",
-    description = "Prevents automatic feed refreshes on resume and disables scroll/refresh-on-back exit behavior (opt-in when stacking with MorpheApp/morphe-patches).",
+    description = "Stops the Home feed refreshing by itself when you return to the app, and makes Back exit normally " +
+        "instead of scrolling to the top and refreshing first. Off by default because " +
+        "MorpheApp/morphe-patches has its own version.",
     default = false,
 ) {
     compatibleWith(AppCompatibility.Reddit)

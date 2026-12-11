@@ -32,7 +32,8 @@ internal fun resolveShareLinkTarget(classes: Collection<ClassDef>): Method {
 @Suppress("unused")
 val sanitizeShareLinksPatch = patch(
     name = "Sanitize share links",
-    description = "Strips tracking parameters and bypasses /s/ share redirect wrappers (opt-in when stacking with MorpheApp/morphe-patches).",
+    description = "Shares the full post link with tracking parameters removed, instead of a reddit.com/.../s/ short " +
+        "link. Off by default because MorpheApp/morphe-patches has its own version.",
     default = false,
 ) {
     compatibleWith(AppCompatibility.Reddit)

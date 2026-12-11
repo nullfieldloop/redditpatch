@@ -47,7 +47,8 @@ internal fun resolveHideClutterTargets(classes: Collection<ClassDef>): HideClutt
 @Suppress("unused")
 val hideClutterPatch = patch(
     name = "Hide UI clutter",
-    description = "Suppresses Games on Reddit, Reddit Pro, and Recently Visited clutter from the community drawer.",
+    description = "Removes the Games on Reddit and Recently Visited sections from the community drawer. Can be switched " +
+        "off in redditpatch settings.",
     default = true,
 ) {
     compatibleWith(AppCompatibility.Reddit)

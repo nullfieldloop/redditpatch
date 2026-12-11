@@ -29,7 +29,7 @@ internal fun resolveApplicationOnCreate(classes: Collection<ClassDef>): Method {
 @Suppress("unused")
 val crashLogPatch = patch(
     name = "Log exceptions",
-    description = "Captures uncaught crashes and extension exceptions locally for viewing in Morphe Settings.",
+    description = "Saves crashes and errors on the device so you can read them in redditpatch settings.",
     default = true,
 ) {
     compatibleWith(AppCompatibility.Reddit)
