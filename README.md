@@ -56,8 +56,9 @@ Morphe bundle the same options open as a standalone screen.
    overlap with `MorpheApp/morphe-patches`.
 
 > Reddit published 2026.49.0 as two builds, 2649050 (APKMirror's "3arch, 6dpi" bundle) and 2649001 (arm64 only,
-> the one **Help me find it** leads to). Both work. Morphe Patches lists 2026.49.0 as experimental, so turn on
-> experimental versions for that source.
+> the one **Help me find it** leads to). The patches work on both, but **2649050 is recommended**: on 2649001 the
+> For You and Popular feeds don't load in Anonymous (Incognito) browsing, even with only Morphe's basic patches. Morphe Patches
+> lists 2026.49.0 as experimental, so turn on experimental versions for that source.
 
 ### `morphe-desktop` CLI
 
