@@ -70,8 +70,14 @@ public final class RAllFeedHelper {
     static final String RALL_TAB_ID = "rall";
     private static final long RETURN_WINDOW_MS = 60L * 60L * 1000L;
 
-    /** HomePagerScreen.Z5(String): selects a Home pager tab by id (Reddit 2026.49.0). */
-    private static final String SELECT_TAB_METHOD = "Z5";
+    /**
+     * HomePagerScreen's select-tab-by-id method. Its obfuscated name differs per Reddit build (Z5 in 2649050,
+     * Q5 in 2649001); the Restore r/all patch replaces this body with the name it found in the APK.
+     */
+    static String selectTabMethodName() {
+        return "Z5";
+    }
+
     /** HomePagerScreenPresenter field holding its view (the HomePagerScreen). */
     private static final String PRESENTER_VIEW_FIELD = "b";
     /** HomePagerScreenTabUiModel field holding the tab id ("home", "popular", ...). */
@@ -599,7 +605,7 @@ public final class RAllFeedHelper {
         Object screen = homePagerScreenRef.get();
         if (screen == null || tabId == null) return;
         try {
-            Method m = findMethod(screen.getClass(), SELECT_TAB_METHOD, String.class);
+            Method m = findMethod(screen.getClass(), selectTabMethodName(), String.class);
             if (m != null) m.invoke(screen, tabId);
         } catch (Throwable t) {
             CrashLogHelper.logException("RAllFeedHelper", t);

@@ -36,6 +36,15 @@ public final class IncognitoQuickToggleHelper {
 
     private IncognitoQuickToggleHelper() {}
 
+    /**
+     * Reddit's session event factory (builds InternalSessionEvent for "enter_incognito" and "login"). Its obfuscated
+     * name differs per Reddit build (tko0 in 2649050, elo0 in 2649001); the Quick anonymous toggle patch replaces
+     * this body with the name it found in the APK.
+     */
+    static String sessionEventFactoryClass() {
+        return "tko0";
+    }
+
     public static void init(Context context) {
         if (context == null) return;
         SharedPreferences sp = context.getApplicationContext()
@@ -210,7 +219,7 @@ public final class IncognitoQuickToggleHelper {
         boolean currentlyIncognito = isIncognitoActive();
         try {
             ClassLoader cl = sessionManager.getClass().getClassLoader();
-            Class<?> eventFactory = Class.forName("tko0", false, cl);
+            Class<?> eventFactory = Class.forName(sessionEventFactoryClass(), false, cl);
             Class<?> eventClass = Class.forName("com.reddit.session.mode.event.InternalSessionEvent", false, cl);
             Method dispatchEvent = sessionManager.getClass().getMethod("D", eventClass);
 

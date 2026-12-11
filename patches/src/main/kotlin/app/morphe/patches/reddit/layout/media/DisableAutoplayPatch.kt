@@ -8,16 +8,18 @@ package app.morphe.patches.reddit.layout.media
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.reddit.AppCompatibility
+import app.morphe.patches.reddit.shared.allClasses
+import app.morphe.patches.reddit.shared.mutable
+import app.morphe.patches.reddit.shared.params
+import app.morphe.patches.reddit.shared.singleMethod
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 
 internal const val AUTOPLAY_PREVIEWS_OPTION = "Lcom/reddit/accessibility/AutoplayVideoPreviewsOption;"
 internal const val VIDEO_AUTOPLAY_FLAG = "Lcom/reddit/domain/media/model/VideoAutoPlaySettingsFlag;"
 internal const val MEDIA_AUTOPLAY_USECASE = "Lcom/reddit/domain/media/usecase/f;"
-internal const val PREVIEW_AUTOPLAY_GETTER = "Lyed0;"
 internal const val DOMAIN_LINK = "Lcom/reddit/domain/model/Link;"
 
 internal data class DisableAutoplayTargets(
@@ -35,13 +37,12 @@ internal fun resolveDisableAutoplayTargets(classes: Collection<ClassDef>): Disab
         it.name == "a" && it.parameterTypes.isEmpty() && it.returnType == VIDEO_AUTOPLAY_FLAG
     } ?: throw PatchException("Expected unique a()VideoAutoPlaySettingsFlag in $MEDIA_AUTOPLAY_USECASE")
 
-    val previewCls = byType[PREVIEW_AUTOPLAY_GETTER]
-        ?: throw PatchException("Missing preview autoplay getter: $PREVIEW_AUTOPLAY_GETTER")
-    val previewAutoplayGetter = previewCls.methods.singleOrNull {
-        it.name == "f" &&
-            it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;") &&
-            it.returnType == AUTOPLAY_PREVIEWS_OPTION
-    } ?: throw PatchException("Expected unique f(String)AutoplayVideoPreviewsOption in $PREVIEW_AUTOPLAY_GETTER")
+    // The getter lives in an obfuscated grab-bag class (yed0 in build 2649050, joo in 2649001), so find it by
+    // signature: the only (String)AutoplayVideoPreviewsOption method besides the enum's own valueOf.
+    val previewAutoplayGetter = classes.singleMethod("preview autoplay getter (String)AutoplayVideoPreviewsOption") { cls, m ->
+        cls.type != AUTOPLAY_PREVIEWS_OPTION && m.params == listOf("Ljava/lang/String;") &&
+            m.returnType == AUTOPLAY_PREVIEWS_OPTION
+    }
 
     val linkCls = byType[DOMAIN_LINK]
         ?: throw PatchException("Missing domain Link model: $DOMAIN_LINK")
@@ -61,10 +62,8 @@ val disableAutoplayPatch = patch(
     compatibleWith(AppCompatibility.Reddit)
 
     execute {
-        val useCaseClass = mutableClassDefBy(MEDIA_AUTOPLAY_USECASE)
-        val useCaseMethod = useCaseClass.methods.firstOrNull {
-            it.name == "a" && it.parameterTypes.isEmpty() && it.returnType == VIDEO_AUTOPLAY_FLAG
-        } ?: throw PatchException("Could not find a()VideoAutoPlaySettingsFlag in $MEDIA_AUTOPLAY_USECASE")
+        val targets = resolveDisableAutoplayTargets(allClasses())
+        val useCaseMethod = mutable(targets.mediaAutoplayGetter)
         useCaseMethod.addInstructions(
             0,
             """
@@ -73,12 +72,7 @@ val disableAutoplayPatch = patch(
             """.trimIndent(),
         )
 
-        val previewClass = mutableClassDefBy(PREVIEW_AUTOPLAY_GETTER)
-        val previewMethod = previewClass.methods.firstOrNull {
-            it.name == "f" &&
-                it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;") &&
-                it.returnType == AUTOPLAY_PREVIEWS_OPTION
-        } ?: throw PatchException("Could not find f(String)AutoplayVideoPreviewsOption in $PREVIEW_AUTOPLAY_GETTER")
+        val previewMethod = mutable(targets.previewAutoplayGetter)
         previewMethod.addInstructions(
             0,
             """
@@ -87,10 +81,7 @@ val disableAutoplayPatch = patch(
             """.trimIndent(),
         )
 
-        val linkClass = mutableClassDefBy(DOMAIN_LINK)
-        val linkMethod = linkClass.methods.firstOrNull {
-            it.name == "isPdpAutoplayAllowed" && it.parameterTypes.isEmpty() && it.returnType == "Z"
-        } ?: throw PatchException("Could not find isPdpAutoplayAllowed()Z in $DOMAIN_LINK")
+        val linkMethod = mutable(targets.linkPdpAutoplay)
         linkMethod.addInstructions(
             0,
             """

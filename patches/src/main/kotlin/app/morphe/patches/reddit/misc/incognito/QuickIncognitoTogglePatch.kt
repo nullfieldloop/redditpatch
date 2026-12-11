@@ -12,6 +12,11 @@ import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patches.reddit.AppCompatibility
 import app.morphe.patches.reddit.misc.extension.redditExtensionPatch
+import app.morphe.patches.reddit.shared.allClasses
+import app.morphe.patches.reddit.shared.params
+import app.morphe.patches.reddit.shared.setExtensionString
+import app.morphe.patches.reddit.shared.singleMethod
+import app.morphe.patches.reddit.shared.usesString
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
@@ -19,6 +24,19 @@ import com.android.tools.smali.dexlib2.iface.Method
 internal const val INCOGNITO_NUX_CONTROLLER = "Lcom/reddit/incognito/nux/f;"
 internal const val REDDIT_SESSION_MANAGER = "Lcom/reddit/session/h;"
 internal const val QUICK_TOGGLE_HELPER = "Lapp/morphe/extension/reddit/IncognitoQuickToggleHelper;"
+internal const val INTERNAL_SESSION_EVENT = "Lcom/reddit/session/mode/event/InternalSessionEvent;"
+
+/**
+ * Reddit's session event factory (`tko0` in build 2649050, `elo0` in 2649001): the class whose static
+ * `d(String, boolean)` builds the "enter_incognito" InternalSessionEvent. The extension uses it by name.
+ */
+internal fun resolveSessionEventFactory(classes: Collection<ClassDef>): ClassDef {
+    val builder = classes.singleMethod("enter_incognito session event builder (String, Z)InternalSessionEvent") { _, m ->
+        m.params == listOf("Ljava/lang/String;", "Z") && m.returnType == INTERNAL_SESSION_EVENT &&
+            m.usesString("enter_incognito")
+    }
+    return classes.first { it.type == builder.definingClass }
+}
 
 internal data class QuickIncognitoToggleTargets(
     val nuxEligible: Method,
@@ -82,6 +100,11 @@ val quickIncognitoTogglePatch = patch(
                 """.trimIndent(),
             )
         }
+
+        // Tell the extension which class builds session events, since its name differs per build.
+        val eventFactory = resolveSessionEventFactory(allClasses()).type
+        val eventFactoryName = eventFactory.removePrefix("L").removeSuffix(";").replace('/', '.')
+        setExtensionString(QUICK_TOGGLE_HELPER, "sessionEventFactoryClass", eventFactoryName)
 
         // Capture live RedditSessionManager singleton at constructor exit so the bottom toolbar
         // Anon button genuinely dispatches enter_incognito / exit events.

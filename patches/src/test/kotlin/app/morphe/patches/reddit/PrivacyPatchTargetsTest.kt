@@ -13,7 +13,6 @@ import app.morphe.patches.reddit.ad.FEED_AD_CONVERTER_B
 import app.morphe.patches.reddit.ad.resolveHideAdsTargets
 import app.morphe.patches.reddit.misc.incognito.ACCOUNT_PICKER_VM
 import app.morphe.patches.reddit.misc.incognito.INCOGNITO_EXIT_USECASE
-import app.morphe.patches.reddit.misc.incognito.INCOGNITO_SESSION_STATE
 import app.morphe.patches.reddit.misc.incognito.resolveIncognitoForegroundCheck
 import app.morphe.patches.reddit.misc.incognito.resolvePersistentIncognitoTargets
 import app.morphe.patches.reddit.misc.tracking.SHARE_LINK_FACTORY
@@ -85,7 +84,7 @@ class PrivacyPatchTargetsTest {
         assertEquals(INCOGNITO_EXIT_USECASE, incognitoTargets.exitMethod.definingClass)
 
         val foregroundCheck = resolveIncognitoForegroundCheck(stockClasses)
-        assertEquals(INCOGNITO_SESSION_STATE, foregroundCheck.definingClass)
+        assertEquals("Lo6r;", foregroundCheck.definingClass)
         assertEquals("d", foregroundCheck.name)
     }
 

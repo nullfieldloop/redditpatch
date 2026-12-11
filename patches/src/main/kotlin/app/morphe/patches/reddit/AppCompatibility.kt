@@ -8,28 +8,24 @@ package app.morphe.patches.reddit
 
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
-import app.morphe.patcher.patch.SupportedAbi
 
 object AppCompatibility {
     internal const val REDDIT_VERSION = "2026.49.0"
 
-    /**
-     * Reddit shipped 2026.49.0 as more than one build, and they are obfuscated differently. The patches look up
-     * classes and methods of build 2649050 (APKMirror's "3arch, 6dpi" bundle), so Morphe Manager is told that exact
-     * build: it then refuses other 2026.49.0 builds (such as the arm64-only 2649001) instead of failing mid-patch.
+    /*
+     * Reddit shipped 2026.49.0 as more than one build, obfuscated differently: 2649050 (APKMirror's "3arch, 6dpi"
+     * bundle) and 2649001 (arm64 only, the one Morphe Manager's "Help me find it" leads to). The patches find their
+     * targets by shape, so both work and no build code is pinned: pinning one would also stop "Help me find it"
+     * from finding a download, because Morphe's download lookup does not know these build codes.
      */
-    internal const val REDDIT_VERSION_CODE = 2649050
-
     internal val Reddit = Compatibility(
         name = "Reddit",
         packageName = "com.reddit.frontpage",
         targets = listOf(
             AppTarget(
                 version = REDDIT_VERSION,
-                versionCodes = SupportedAbi.entries.associateWith { REDDIT_VERSION_CODE },
                 minSdk = 32,
-                description = "Needs build 2649050: the APKMirror \"3arch, 6dpi\" bundle. Other 2026.49.0 builds, " +
-                    "such as 2649001, won't patch.",
+                description = "Tested with builds 2649050 and 2649001.",
             ),
         ),
     )

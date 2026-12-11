@@ -1,7 +1,7 @@
 # redditpatch
 
 Companion Morphe patch bundle for the official Reddit Android app (`com.reddit.frontpage` `2026.49.0`,
-`versionCode 2649050`, `minSdk 32`) that makes it look and work as close to **RIF is fun** as possible.
+builds `2649050` and `2649001`, `minSdk 32`) that makes it look and work as close to **RIF is fun** as possible.
 
 It's **built to stack cleanly alongside [`MorpheApp/morphe-patches`](https://github.com/MorpheApp/morphe-patches)**
 in **Morphe Manager v2.10.2+** and the **`morphe-desktop` CLI**, and also works on its own.
@@ -52,13 +52,12 @@ Morphe bundle the same options open as a standalone screen.
    `Hide ads`, `Sanitize sharing links`, `Disable home feed auto-refresh`, …).
 2. Add **`https://github.com/nullfieldloop/redditpatch`** as an additional patch source in
    **Morphe Manager → Patch sources**.
-3. Patch `com.reddit.frontpage` `2026.49.0` **build 2649050** (`.apkm`). redditpatch's patches are enabled by default
-   and don't overlap with `MorpheApp/morphe-patches`.
+3. Patch `com.reddit.frontpage` `2026.49.0` (`.apkm`). redditpatch's patches are enabled by default and don't
+   overlap with `MorpheApp/morphe-patches`.
 
-> **Use build 2649050.** Reddit published 2026.49.0 as more than one build, and they aren't interchangeable. Get the
-> APKMirror variant labelled **"3arch, 6dpi"** (version code 2649050), and pick it with **No, I already have it**.
-> Morphe's **Help me find it** currently leads to build 2649001 (arm64 only), which Morphe Manager will reject for
-> redditpatch. Morphe Patches lists 2026.49.0 as experimental, so turn on experimental versions for that source.
+> Reddit published 2026.49.0 as two builds, 2649050 (APKMirror's "3arch, 6dpi" bundle) and 2649001 (arm64 only,
+> the one **Help me find it** leads to). Both work. Morphe Patches lists 2026.49.0 as experimental, so turn on
+> experimental versions for that source.
 
 ### `morphe-desktop` CLI
 
