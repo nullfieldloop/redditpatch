@@ -191,6 +191,9 @@ public final class MorpheSettingsBridge {
         sw(ctx, rall, "rall_separate_tab", "Bring back Popular",
             "Keep the Popular tab and add r/all as its own tab (experimental). Restart Reddit to apply.",
             RAllFeedHelper.isSeparateTabEnabled(), RAllFeedHelper::setSeparateTabEnabled);
+        sw(ctx, rall, "rall_sidebar_row", "r/all in the sidebar",
+            "An r/all row at the top of Reddit's sidebar. Reopen the sidebar to apply",
+            RAllFeedHelper.isSidebarRowEnabled(), RAllFeedHelper::setSidebarRowEnabled);
         sw(ctx, rall, "rall_open_inside", "Open posts inside r/all",
             "Comments, videos, images and voting without leaving r/all",
             RAllFeedHelper.isOpenPostsInsideEnabled(), RAllFeedHelper::setOpenPostsInsideEnabled);
@@ -339,6 +342,7 @@ public final class MorpheSettingsBridge {
     /** Re-reads values that may have been changed elsewhere (e.g. from the r/all ⋮ menu). */
     private static void refreshPage(PreferenceScreen page) {
         setChecked(page, "rall_separate_tab", RAllFeedHelper.isSeparateTabEnabled());
+        setChecked(page, "rall_sidebar_row", RAllFeedHelper.isSidebarRowEnabled());
         setChecked(page, "rall_open_inside", RAllFeedHelper.isOpenPostsInsideEnabled());
         setChecked(page, "rall_return", RAllFeedHelper.isReturnToRAllEnabled());
         setChecked(page, "rall_profiles_inside", RAllFeedHelper.isProfilesInsideEnabled());

@@ -472,6 +472,33 @@
         }
       ],
       "options": []
+    },
+    {
+      "name": "r/all in sidebar",
+      "description": "Adds an r/all row to the top of Reddit's sidebar that opens r/all, so it can be reached when Home has no feed tabs. Can be switched off in redditpatch settings.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.reddit.frontpage",
+          "name": "Reddit",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": null,
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "2026.49.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            }
+          ]
+        }
+      ],
+      "options": []
     }
   ]
 }

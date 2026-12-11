@@ -65,6 +65,7 @@ mkdir -p "$(dirname "$OUT_APK")"
   -e "Quick anonymous toggle" \
   -e "Restore r/all feed" \
   -e "Filter subreddits in Home and Popular" \
+  -e "r/all in sidebar" \
   --exclusive \
   --force \
   --out "$OUT_APK" \

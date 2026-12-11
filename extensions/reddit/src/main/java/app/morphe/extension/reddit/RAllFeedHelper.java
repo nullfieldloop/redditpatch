@@ -278,6 +278,10 @@ public final class RAllFeedHelper {
     }
 
     /** Show images / GIFs embedded in comments and text posts instead of bare links. */
+    private static final String KEY_SIDEBAR_ROW = "rall_sidebar_row";
+    public static boolean isSidebarRowEnabled() { return flag(KEY_SIDEBAR_ROW, true); }
+    public static void setSidebarRowEnabled(boolean v) { setFlag(KEY_SIDEBAR_ROW, v); }
+
     public static boolean isInlineMediaEnabled() { return flag(KEY_INLINE_MEDIA, true); }
     public static void setInlineMediaEnabled(boolean v) { setFlag(KEY_INLINE_MEDIA, v); }
 
@@ -478,6 +482,15 @@ public final class RAllFeedHelper {
     }
 
     // endregion
+
+    static Context appContext() {
+        return appContext;
+    }
+
+    /** Opens r/all from the "r/all" row in Reddit's sidebar. */
+    static void openFromSidebar() {
+        launchRAll(false);
+    }
 
     private static void launchRAll(boolean returning) {
         long now = System.currentTimeMillis();

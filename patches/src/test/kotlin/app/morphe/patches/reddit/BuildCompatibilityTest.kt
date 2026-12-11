@@ -15,6 +15,7 @@ import app.morphe.patches.reddit.layout.navigation.resolveBottomNavTargets
 import app.morphe.patches.reddit.layout.navigation.resolveDisableAutoRefreshTargets
 import app.morphe.patches.reddit.layout.navigation.resolveHideNavigationTargets
 import app.morphe.patches.reddit.layout.navigation.resolveHomePagerOnAttach
+import app.morphe.patches.reddit.layout.navigation.resolveRAllSidebarTargets
 import app.morphe.patches.reddit.layout.navigation.resolveRestoreRAllTargets
 import app.morphe.patches.reddit.misc.incognito.resolveIncognitoForegroundCheck
 import app.morphe.patches.reddit.misc.incognito.resolvePersistentIncognitoTargets
@@ -51,6 +52,8 @@ class BuildCompatibilityTest {
         val homePagerOnAttach: String,
         val sessionManager: String,
         val enterIncognitoBuilder: String,
+        val sidebarRowClass: String,
+        val sidebarOnItemClick: String,
     )
 
     @Test
@@ -59,6 +62,7 @@ class BuildCompatibilityTest {
         Expected(
             "Lyed0;", "i", "Lo6r;", "Lhl6;", "Lv7a0;", "k", "n", "Z5", "Ltko0;",
             "O", "V", "U3", "Lcom/reddit/session/h;", "d",
+            "Lrkl;", "e",
         ),
     )
 
@@ -68,6 +72,7 @@ class BuildCompatibilityTest {
         Expected(
             "Ljoo;", "j", "Lc6r;", "Ljl6;", "Lw7a0;", "l", "o", "Q5", "Lelo0;",
             "O", "V", "U3", "Lcom/reddit/session/h;", "d",
+            "Likl;", "e",
         ),
     )
 
@@ -77,6 +82,7 @@ class BuildCompatibilityTest {
         Expected(
             "Lzic;", "j", "Lher;", "Lon6;", "Luja0;", "l", "t", "g6", "Lt0p0;",
             "P", "U", "b4", "Lcom/reddit/session/i;", "b",
+            "Ljpl;", "e",
         ),
     )
 
@@ -116,5 +122,9 @@ class BuildCompatibilityTest {
         val events = resolveSessionEventNames(classes)
         assertEquals(expected.enterIncognitoBuilder, events.enterIncognito)
         assertEquals("e", events.login)
+
+        val sidebar = resolveRAllSidebarTargets(classes)
+        assertEquals(expected.sidebarRowClass, sidebar.rowConstructor.definingClass)
+        assertEquals(expected.sidebarOnItemClick, sidebar.onItemClick.name)
     }
 }

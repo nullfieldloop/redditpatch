@@ -18,6 +18,7 @@ in **Morphe Manager v2.10.2+** and the **`morphe-desktop` CLI**, and also works 
 | Compact feed density | On | Classic (compact) feed by default; Reddit's view switcher still works. |
 | Disable video autoplay | On | Videos and GIFs don't autoplay. |
 | Filter subreddits in Home and Popular | On | Hides the subreddits on your r/all filter list in Reddit's own feeds too. |
+| r/all in sidebar | On | Adds an r/all row to the top of Reddit's sidebar, for when Home has no feed tabs. |
 | Morphe settings | On | A **redditpatch** page with every toggle and a crash log viewer. |
 | Log exceptions | On | Records crashes/exceptions for the log viewer. |
 | Change app name | Off | Rename and change the package to install side by side (`app-name`, `package-name`). |

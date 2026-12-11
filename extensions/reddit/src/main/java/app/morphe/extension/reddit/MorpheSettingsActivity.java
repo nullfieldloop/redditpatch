@@ -144,6 +144,8 @@ public class MorpheSettingsActivity extends Activity {
             RAllFeedHelper.setReturnToRAllEnabled(isChecked)
         );
         root.addView(returnSwitch);
+        addSwitch(root, pad, "r/all in the sidebar", RAllFeedHelper.isSidebarRowEnabled(),
+            RAllFeedHelper::setSidebarRowEnabled);
         addSwitch(root, pad, "Open user profiles inside r/all", RAllFeedHelper.isProfilesInsideEnabled(),
             RAllFeedHelper::setProfilesInsideEnabled);
         Button mediaBtn = new Button(this);
