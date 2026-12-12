@@ -41,7 +41,10 @@ in **Morphe Manager v2.10.2+** and the **`morphe-desktop` CLI**, and also works 
 - "Back to where you were" after refreshing, and a "Forward to r/all" bar after leaving it; both hide after
   you scroll a set distance.
 - Subreddit filter: long-press a post to filter its subreddit, or edit the list in settings.
-- Posts you've opened are dimmed (or hidden, if you choose), and a floating button jumps between top-level comments.
+- Video sound is off by default. The speaker button in any video turns it on or off for every video, and
+  **Video sound in r/all** sets it in settings. Videos play with Reddit's separate audio track.
+- Posts you've opened, including by tapping their image, GIF or video (**Mark read when opening media**), are
+  dimmed (or hidden, if you choose), and a floating button jumps between top-level comments.
 - Optional: keep the Popular tab and add r/all as its own tab (experimental).
 - An r/all row at the top of Reddit's left sidebar (**r/all in sidebar**).
 

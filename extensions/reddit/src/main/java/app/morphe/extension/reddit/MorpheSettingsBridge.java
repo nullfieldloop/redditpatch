@@ -245,6 +245,9 @@ public final class MorpheSettingsBridge {
         sw(ctx, rall, "rall_gif_autoplay", "Autoplay GIFs in r/all",
             "Off: GIFs show a still frame until tapped",
             RAllFeedHelper.isGifAutoplayEnabled(), RAllFeedHelper::setGifAutoplayEnabled);
+        sw(ctx, rall, "rall_video_sound", "Video sound in r/all",
+            "Off by default. The speaker button in any video turns sound on or off for every video",
+            RAllFeedHelper.isVideoSoundEnabled(), RAllFeedHelper::setVideoSoundEnabled);
         sw(ctx, rall, "rall_forward_bar", "\"Forward to r/all\" bar",
             "After leaving r/all, offer a bar on Reddit's home screen to jump back",
             RAllFeedHelper.isForwardBarEnabled(), RAllFeedHelper::setForwardBarEnabled);
@@ -292,6 +295,9 @@ public final class MorpheSettingsBridge {
         sw(ctx, rall, "rall_hide_read", "Hide read posts",
             "Leave posts you've already opened out of r/all when it loads",
             RAllFeedHelper.isHideReadEnabled(), RAllFeedHelper::setHideReadEnabled);
+        sw(ctx, rall, "rall_mark_read_on_media", "Mark read when opening media",
+            "Opening a post's image, GIF, gallery or video counts as reading it",
+            RAllFeedHelper.isMarkReadOnMediaEnabled(), RAllFeedHelper::setMarkReadOnMediaEnabled);
         sw(ctx, rall, "rall_comment_nav", "Next-comment button",
             "Button in r/all comments: tap for the next top-level comment, long-press for the previous",
             RAllFeedHelper.isCommentNavEnabled(), RAllFeedHelper::setCommentNavEnabled);
@@ -379,6 +385,8 @@ public final class MorpheSettingsBridge {
         Preference media = page.findPreference("redditpatch_rall_media_sources");
         if (media != null) media.setSummary(MediaSourcesEditor.summary());
         setChecked(page, "rall_gif_autoplay", RAllFeedHelper.isGifAutoplayEnabled());
+        setChecked(page, "rall_video_sound", RAllFeedHelper.isVideoSoundEnabled());
+        setChecked(page, "rall_mark_read_on_media", RAllFeedHelper.isMarkReadOnMediaEnabled());
         setChecked(page, "rall_forward_bar", RAllFeedHelper.isForwardBarEnabled());
         setChecked(page, "rall_hide_forward_on_scroll", RAllFeedHelper.isHideForwardOnScrollEnabled());
         setChecked(page, "rall_subreddit_filter", RAllFeedHelper.isSubredditFilterEnabled());

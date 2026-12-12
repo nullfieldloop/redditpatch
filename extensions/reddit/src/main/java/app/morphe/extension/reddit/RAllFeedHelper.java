@@ -236,6 +236,16 @@ public final class RAllFeedHelper {
     public static boolean isCommentNavEnabled() { return flag(KEY_COMMENT_NAV, true); }
     public static void setCommentNavEnabled(boolean v) { setFlag(KEY_COMMENT_NAV, v); }
 
+    /** Sound in r/all videos. Off by default; the player's speaker button changes it for every video. */
+    static final String KEY_VIDEO_SOUND = "rall_video_sound";
+    public static boolean isVideoSoundEnabled() { return flag(KEY_VIDEO_SOUND, false); }
+    public static void setVideoSoundEnabled(boolean v) { setFlag(KEY_VIDEO_SOUND, v); }
+
+    /** Opening a post's image, GIF, gallery or video from the feed marks the post read. */
+    static final String KEY_MARK_READ_ON_MEDIA = "rall_mark_read_on_media";
+    public static boolean isMarkReadOnMediaEnabled() { return flag(KEY_MARK_READ_ON_MEDIA, true); }
+    public static void setMarkReadOnMediaEnabled(boolean v) { setFlag(KEY_MARK_READ_ON_MEDIA, v); }
+
     private static volatile ReadPostStore readPosts;
 
     public static ReadPostStore readPosts() {

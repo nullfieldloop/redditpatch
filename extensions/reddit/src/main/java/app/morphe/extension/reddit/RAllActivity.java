@@ -232,6 +232,8 @@ public final class RAllActivity extends Activity {
         public String selftextHtml = "";
         public String videoUrl;        // HLS (with audio) when available
         public String videoFallback;   // progressive MP4 (may lack audio)
+        public String videoDash;       // DASH manifest; names the separate audio file
+        public boolean hasAudio;
         public boolean isGif;
         public List<String> galleryUrls;
         /** Animated GIF to show for link posts without a Reddit video (giphy, i.redd.it/*.gif, …). */
@@ -1667,6 +1669,8 @@ public final class RAllActivity extends Activity {
         if (rv != null) {
             p.videoUrl = RAllFormat.cleanUrl(rv.optString("hls_url", ""));
             p.videoFallback = RAllFormat.cleanUrl(rv.optString("fallback_url", ""));
+            p.videoDash = RAllFormat.cleanUrl(rv.optString("dash_url", ""));
+            p.hasAudio = rv.optBoolean("has_audio", true) && !rv.optBoolean("is_gif", false);
             p.isGif = rv.optBoolean("is_gif", false);
             p.isVideo = true;
         } else if (preview != null) {
@@ -2599,6 +2603,10 @@ public final class RAllActivity extends Activity {
 
     /** Opens a post's media inside r/all: video player, image/gallery viewer, or the external link. */
     private void openMedia(PostItem item) {
+        if (RAllFeedHelper.isMarkReadOnMediaEnabled()) {
+            RAllFeedHelper.markRead(item.id);
+            if (adapter != null) adapter.notifyDataSetChanged();
+        }
         if (hasVideo(item)) {
             showVideo(item, 0, false);
         } else if (item.isGallery && item.galleryUrls != null && !item.galleryUrls.isEmpty()) {
@@ -2629,6 +2637,7 @@ public final class RAllActivity extends Activity {
         overlay.setBackgroundColor(Color.BLACK);
         RAllVideoPlayer player = new RAllVideoPlayer(this, item.videoUrl, item.videoFallback, item.isGif, true,
             this::loadImage, item.previewUrl);
+        player.setAudio(item.videoDash, item.hasAudio);
         overlay.addView(player, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -2877,6 +2886,7 @@ public final class RAllActivity extends Activity {
             if (hasVideo(item)) {
                 RAllVideoPlayer inline = new RAllVideoPlayer(this, item.videoUrl, item.videoFallback, item.isGif,
                     false, this::loadImage, item.previewUrl);
+                inline.setAudio(item.videoDash, item.hasAudio);
                 inline.setListener(new RAllVideoPlayer.Listener() {
                     @Override public void onFullscreen(RAllVideoPlayer p) {
                         int pos = p.safePosition();
@@ -2904,6 +2914,10 @@ public final class RAllActivity extends Activity {
         if (!TextUtils.isEmpty(fresh.selftext)) item.selftext = fresh.selftext;
         if (item.videoUrl == null) item.videoUrl = fresh.videoUrl;
         if (item.videoFallback == null) item.videoFallback = fresh.videoFallback;
+        if (item.videoDash == null) {
+            item.videoDash = fresh.videoDash;
+            item.hasAudio = fresh.hasAudio;
+        }
         if (item.galleryUrls == null) item.galleryUrls = fresh.galleryUrls;
         if (TextUtils.isEmpty(item.author)) item.author = fresh.author;
     }
