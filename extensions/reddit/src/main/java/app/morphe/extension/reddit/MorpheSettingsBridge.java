@@ -246,8 +246,12 @@ public final class MorpheSettingsBridge {
             "Off: GIFs show a still frame until tapped",
             RAllFeedHelper.isGifAutoplayEnabled(), RAllFeedHelper::setGifAutoplayEnabled);
         sw(ctx, rall, "rall_video_sound", "Video sound in r/all",
-            "Off by default. The speaker button in any video turns sound on or off for every video",
+            "How videos start. Off by default",
             RAllFeedHelper.isVideoSoundEnabled(), RAllFeedHelper::setVideoSoundEnabled);
+        sw(ctx, rall, "rall_video_sound_sticky", "Speaker button applies to all videos",
+            "On: turning sound on or off in one video keeps it that way for every video, and updates the "
+                + "setting above. Off: it only changes the video you're watching",
+            RAllFeedHelper.isVideoSoundStickyEnabled(), RAllFeedHelper::setVideoSoundStickyEnabled);
         sw(ctx, rall, "rall_forward_bar", "\"Forward to r/all\" bar",
             "After leaving r/all, offer a bar on Reddit's home screen to jump back",
             RAllFeedHelper.isForwardBarEnabled(), RAllFeedHelper::setForwardBarEnabled);
@@ -386,6 +390,7 @@ public final class MorpheSettingsBridge {
         if (media != null) media.setSummary(MediaSourcesEditor.summary());
         setChecked(page, "rall_gif_autoplay", RAllFeedHelper.isGifAutoplayEnabled());
         setChecked(page, "rall_video_sound", RAllFeedHelper.isVideoSoundEnabled());
+        setChecked(page, "rall_video_sound_sticky", RAllFeedHelper.isVideoSoundStickyEnabled());
         setChecked(page, "rall_mark_read_on_media", RAllFeedHelper.isMarkReadOnMediaEnabled());
         setChecked(page, "rall_forward_bar", RAllFeedHelper.isForwardBarEnabled());
         setChecked(page, "rall_hide_forward_on_scroll", RAllFeedHelper.isHideForwardOnScrollEnabled());

@@ -31,7 +31,8 @@ import java.util.Locale;
  * v.redd.it videos play the MP4 with Reddit's separate audio file alongside it (Android's MediaPlayer can't
  * play the sound in Reddit's HLS stream); other videos try HLS first, then the MP4. GIFs loop silently without
  * a seek bar. Never autoplays on its own; it starts when the user taps play or opens it full screen.
- * Sound starts off; turning it on or off in one video applies to every video until changed again.
+ * Sound starts off; turning it on or off in one video applies to every video until changed again (unless
+ * "Speaker button applies to all videos" is off).
  */
 final class RAllVideoPlayer extends FrameLayout {
 
@@ -154,7 +155,7 @@ final class RAllVideoPlayer extends FrameLayout {
         muteButton = RAllUi.iconButton(ctx, muted ? RAllUi.Icon.VOLUME_OFF : RAllUi.Icon.VOLUME_ON, Color.WHITE);
         muteButton.setOnClickListener(v -> {
             muted = !muted;
-            RAllFeedHelper.setVideoSoundEnabled(!muted);
+            if (RAllFeedHelper.isVideoSoundStickyEnabled()) RAllFeedHelper.setVideoSoundEnabled(!muted);
             applyVolume();
             scheduleHide();
         });

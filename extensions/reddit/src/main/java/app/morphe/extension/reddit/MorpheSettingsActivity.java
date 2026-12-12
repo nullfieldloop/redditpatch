@@ -168,8 +168,10 @@ public class MorpheSettingsActivity extends Activity {
             RAllFeedHelper::setSidebarRowEnabled);
         addSwitch(root, pad, "Open user profiles inside r/all", RAllFeedHelper.isProfilesInsideEnabled(),
             RAllFeedHelper::setProfilesInsideEnabled);
-        addSwitch(root, pad, "Video sound in r/all (the speaker button changes it for every video)",
-            RAllFeedHelper.isVideoSoundEnabled(), RAllFeedHelper::setVideoSoundEnabled);
+        addSwitch(root, pad, "Video sound in r/all", RAllFeedHelper.isVideoSoundEnabled(),
+            RAllFeedHelper::setVideoSoundEnabled);
+        addSwitch(root, pad, "Speaker button applies to all videos", RAllFeedHelper.isVideoSoundStickyEnabled(),
+            RAllFeedHelper::setVideoSoundStickyEnabled);
         addSwitch(root, pad, "Mark posts read when opening their media", RAllFeedHelper.isMarkReadOnMediaEnabled(),
             RAllFeedHelper::setMarkReadOnMediaEnabled);
         Button mediaBtn = new Button(this);

@@ -241,6 +241,11 @@ public final class RAllFeedHelper {
     public static boolean isVideoSoundEnabled() { return flag(KEY_VIDEO_SOUND, false); }
     public static void setVideoSoundEnabled(boolean v) { setFlag(KEY_VIDEO_SOUND, v); }
 
+    /** On: the speaker button changes sound for every video. Off: only for the video it's pressed in. */
+    static final String KEY_VIDEO_SOUND_STICKY = "rall_video_sound_sticky";
+    public static boolean isVideoSoundStickyEnabled() { return flag(KEY_VIDEO_SOUND_STICKY, true); }
+    public static void setVideoSoundStickyEnabled(boolean v) { setFlag(KEY_VIDEO_SOUND_STICKY, v); }
+
     /** Opening a post's image, GIF, gallery or video from the feed marks the post read. */
     static final String KEY_MARK_READ_ON_MEDIA = "rall_mark_read_on_media";
     public static boolean isMarkReadOnMediaEnabled() { return flag(KEY_MARK_READ_ON_MEDIA, true); }
