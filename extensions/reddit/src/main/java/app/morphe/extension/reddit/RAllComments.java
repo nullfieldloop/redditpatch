@@ -395,6 +395,33 @@ public final class RAllComments {
         return out;
     }
 
+    /**
+     * Drops comments already on screen, with their replies (those come in through the shown comment's own
+     * "more" row), from a loaded thread.
+     */
+    public static List<CommentItem> withoutShown(List<CommentItem> loaded, java.util.Set<String> shown) {
+        List<CommentItem> out = new ArrayList<>();
+        int skipBelow = Integer.MAX_VALUE;
+        for (CommentItem c : loaded) {
+            if (c.depth > skipBelow) continue;
+            skipBelow = Integer.MAX_VALUE;
+            if (!c.isMore && shown.contains(c.id)) {
+                skipBelow = c.depth;
+                continue;
+            }
+            out.add(c);
+        }
+        return out;
+    }
+
+    /** Where a "more" row's replies live on reddit.com: its parent comment's permalink, or the post. */
+    public static String morePermalink(String postPermalink, CommentItem more) {
+        String p = postPermalink == null ? "" : postPermalink;
+        if (more.parentId == null || !more.parentId.startsWith("t1_")) return p;
+        if (!p.endsWith("/")) p += "/";
+        return p + more.parentId.substring(3) + "/";
+    }
+
     public static boolean isHidden(List<CommentItem> list, int index) {
         CommentItem c = list.get(index);
         int depth = c.depth;

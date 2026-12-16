@@ -105,4 +105,31 @@ public class RAllMoreCommentsTest {
         assertEquals("t1_r", out.get(0).id);
         assertEquals(9, out.get(0).depth);
     }
+
+    @Test
+    public void withoutShownSkipsShownCommentsAndTheirReplies() {
+        List<RAllComments.CommentItem> loaded = new java.util.ArrayList<>();
+        String[][] rows = {{"t1_a", "2"}, {"t1_a1", "3"}, {"t1_b", "2"}, {"t1_b1", "3"}, {"t1_c", "2"}};
+        for (String[] r : rows) {
+            RAllComments.CommentItem c = new RAllComments.CommentItem();
+            c.id = r[0];
+            c.depth = Integer.parseInt(r[1]);
+            loaded.add(c);
+        }
+        java.util.Set<String> shown = new java.util.HashSet<>(java.util.Arrays.asList("t1_a"));
+        List<RAllComments.CommentItem> out = RAllComments.withoutShown(loaded, shown);
+        assertEquals(3, out.size());
+        assertEquals("t1_b", out.get(0).id);
+        assertEquals("t1_b1", out.get(1).id);
+        assertEquals("t1_c", out.get(2).id);
+    }
+
+    @Test
+    public void morePermalinkPointsAtTheParentComment() {
+        RAllComments.CommentItem more = new RAllComments.CommentItem();
+        more.parentId = "t1_abc";
+        assertEquals(PERMALINK + "abc/", RAllComments.morePermalink(PERMALINK, more));
+        more.parentId = "t3_p1";
+        assertEquals(PERMALINK, RAllComments.morePermalink(PERMALINK, more));
+    }
 }
