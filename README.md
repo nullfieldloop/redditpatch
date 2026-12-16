@@ -35,7 +35,9 @@ in **Morphe Manager v2.10.2+** and the **`morphe-desktop` CLI**, and also works 
   logged-out browsing load r/all anonymously.
 - Inside r/all: posts with threaded comments, **voting**, **commenting and replies**, subreddits and **user
   profiles**, a swipeable gallery and zoomable image viewer, a Reddit-style video player, and images/GIFs
-  (i.redd.it, preview.redd.it, imgur, giphy) shown inline instead of as links.
+  (i.redd.it, preview.redd.it, imgur, giphy) shown inline instead of as links. Text written with an image,
+  gallery, video or link post shows under its media, and "more replies" / "Continue this thread" load inside
+  r/all (long-press to open them in Reddit).
 - Media in comments and text posts: choose which sources show inline (images, GIFs, YouTube previews, Instagram
   cards) under **Show media in comments and text posts**.
 - "Back to where you were" after refreshing, and a "Forward to r/all" bar after leaving it; both hide after
