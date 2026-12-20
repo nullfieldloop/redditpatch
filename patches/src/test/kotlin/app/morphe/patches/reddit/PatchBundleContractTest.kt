@@ -65,6 +65,16 @@ class PatchBundleContractTest {
     }
 
     @Test
+    fun `r_all patches sort first by name, for lists that ignore categories`() {
+        val names = allUserPatches.map { it.name!! }
+        val rAll = names.filter { it.contains("r/all") }.toSet()
+        // Pages may sort by name with or without case, so both orders must start with the r/all patches.
+        for (sorted in listOf(names.sorted(), names.sortedWith(String.CASE_INSENSITIVE_ORDER))) {
+            assertEquals(rAll, sorted.take(rAll.size).toSet(), "r/all patches must sort first: $sorted")
+        }
+    }
+
+    @Test
     fun `all user-facing patches have unique names, non-blank descriptions, and target Reddit 2026_49_0 to 2026_51_0`() {
         val names = allUserPatches.map { requireNotNull(it.name) { "User-facing patch missing name" } }
         assertEquals(names.distinct().size, names.size, "Duplicate patch names found: $names")

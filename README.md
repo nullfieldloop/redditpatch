@@ -10,7 +10,8 @@ in **Morphe Manager v2.11.0+** and the **`morphe-desktop` CLI** (v2.7.0+), and a
 
 | Patch | Default | What it does |
 |---|---|---|
-| Restore r/all feed | On | A real r/all, opened from the Popular tab (see below). |
+| Add/restore r/all feed | On | A real r/all, opened from the Popular tab (see below). |
+| Add/restore r/all in sidebar | On | Adds an r/all row to the top of Reddit's sidebar, for when Home has no feed tabs, and r/random and r/randnsfw rows under it. |
 | Persistent anonymous browsing | On | Incognito stays on until you turn it off, including when opening posts. |
 | Quick anonymous toggle | On | One-tap Incognito without Reddit's intro, confirmation or "You're incognito" screens. |
 | Hide navigation clutter | On | Hides Games and Reddit Answers in the bottom bar and adds RIF-style Refresh and Incognito tabs. Refresh scrolls the current Home feed to the top and reloads it. |
@@ -18,7 +19,6 @@ in **Morphe Manager v2.11.0+** and the **`morphe-desktop` CLI** (v2.7.0+), and a
 | Compact feed density | On | Classic (compact) feed by default; Reddit's view switcher still works. |
 | Disable video autoplay | On | Videos and GIFs don't autoplay. |
 | Filter subreddits in Home and Popular | On | Hides the subreddits on your r/all filter list in Reddit's own feeds too. |
-| r/all in sidebar | On | Adds an r/all row to the top of Reddit's sidebar, for when Home has no feed tabs. |
 | Morphe settings | On | A **redditpatch** page with every toggle and a crash log viewer. |
 | Log exceptions | On | Records crashes/exceptions for the log viewer. |
 | Change app name | Off | Rename and change the package to install side by side (`app-name`, `package-name`). |
@@ -56,7 +56,7 @@ in **Morphe Manager v2.11.0+** and the **`morphe-desktop` CLI** (v2.7.0+), and a
   `MorpheApp/morphe-patches` applied, r/all also uses the background, secondary and accent colors picked in Morphe's
   Theme settings (**Use Morphe's theme colors in r/all**).
 - Optional: keep the Popular tab and add r/all as its own tab (experimental).
-- An r/all row at the top of Reddit's left sidebar (**r/all in sidebar**).
+- An r/all row at the top of Reddit's left sidebar (**Add/restore r/all in sidebar**).
 - **Go to**: long-press the r/all title, or pick **Go to subreddit…** in the ⋮ menu, to open a subreddit, several
   joined by `+` (`pics+aww`), a user (`u/name`) or a reddit.com link inside r/all. It remembers the last 10 places.
 - **Random**: Reddit removed r/random in 2024, so r/all picks a random public subreddit itself, from the Go to
