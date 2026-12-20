@@ -534,7 +534,7 @@
     },
     {
       "name": "Quick anonymous toggle",
-      "description": "Skips Reddit's Anonymous (Incognito) intro and confirmation screens, so Incognito turns on and off in one tap, including from the bottom bar's Incognito button.",
+      "description": "Skips Reddit's Anonymous (Incognito) intro, confirmation and \"You're incognito\" screens, so Incognito turns on and off in one tap, including from the bottom bar's Incognito button.",
       "default": true,
       "category": null,
       "compatiblePackages": [

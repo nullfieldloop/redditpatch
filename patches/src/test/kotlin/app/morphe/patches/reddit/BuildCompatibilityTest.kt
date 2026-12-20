@@ -13,11 +13,13 @@ import app.morphe.patches.reddit.layout.filter.resolveListingConstructor
 import app.morphe.patches.reddit.layout.media.resolveDisableAutoplayTargets
 import app.morphe.patches.reddit.layout.navigation.resolveBottomNavTargets
 import app.morphe.patches.reddit.layout.navigation.resolveDisableAutoRefreshTargets
+import app.morphe.patches.reddit.layout.navigation.resolveFeedRefreshTargets
 import app.morphe.patches.reddit.layout.navigation.resolveHideNavigationTargets
 import app.morphe.patches.reddit.layout.navigation.resolveHomePagerOnAttach
 import app.morphe.patches.reddit.layout.navigation.resolveRAllSidebarTargets
 import app.morphe.patches.reddit.layout.navigation.resolveRestoreRAllTargets
 import app.morphe.patches.reddit.misc.incognito.resolveIncognitoForegroundCheck
+import app.morphe.patches.reddit.misc.incognito.resolveIncognitoTransitionSheetCheck
 import app.morphe.patches.reddit.misc.incognito.resolvePersistentIncognitoTargets
 import app.morphe.patches.reddit.misc.incognito.resolveQuickIncognitoToggleTargets
 import app.morphe.patches.reddit.misc.incognito.resolveSessionDispatch
@@ -58,6 +60,8 @@ class BuildCompatibilityTest {
         val nuxController: String,
         val nuxShow: String,
         val gamesTabEligible: String,
+        val currentFeedGetter: String,
+        val feedRefresh: String,
     )
 
     @Test
@@ -66,7 +70,7 @@ class BuildCompatibilityTest {
         Expected(
             "Lyed0;", "i", "Lo6r;", "Lhl6;", "Lv7a0;", "k", "n", "Z5", "Ltko0;",
             "O", "V", "U3", "Lcom/reddit/session/h;", "d",
-            "Lrkl;", "e", "e", "Lcom/reddit/incognito/nux/f;", "i", "c",
+            "Lrkl;", "e", "e", "Lcom/reddit/incognito/nux/f;", "i", "c", "L5", "u1",
         ),
     )
 
@@ -76,7 +80,7 @@ class BuildCompatibilityTest {
         Expected(
             "Ljoo;", "j", "Lc6r;", "Ljl6;", "Lw7a0;", "l", "o", "Q5", "Lelo0;",
             "O", "V", "U3", "Lcom/reddit/session/h;", "d",
-            "Likl;", "e", "e", "Lcom/reddit/incognito/nux/f;", "i", "c",
+            "Likl;", "e", "e", "Lcom/reddit/incognito/nux/f;", "i", "c", "I5", "u1",
         ),
     )
 
@@ -86,7 +90,7 @@ class BuildCompatibilityTest {
         Expected(
             "Lzic;", "j", "Lher;", "Lon6;", "Luja0;", "l", "t", "g6", "Lt0p0;",
             "P", "U", "b4", "Lcom/reddit/session/i;", "b",
-            "Ljpl;", "e", "e", "Lcom/reddit/incognito/nux/f;", "i", "c",
+            "Ljpl;", "e", "e", "Lcom/reddit/incognito/nux/f;", "i", "c", "S5", "z1",
         ),
     )
 
@@ -96,7 +100,7 @@ class BuildCompatibilityTest {
         Expected(
             "Lrg7;", "j", "Lcdr;", "Lco6;", "Lema0;", "n", "u", "i6", "Lt0p0;",
             "P", "U", "a4", "Lcom/reddit/session/i;", "f",
-            "Lfpl;", "e", "g", "Lcom/reddit/incognito/nux/e;", "h", "b",
+            "Lfpl;", "e", "g", "Lcom/reddit/incognito/nux/e;", "h", "b", "U5", "y1",
         ),
     )
 
@@ -143,6 +147,15 @@ class BuildCompatibilityTest {
         val events = resolveSessionEventNames(classes)
         assertEquals(expected.enterIncognitoBuilder, events.enterIncognito)
         assertEquals(expected.loginBuilder, events.login)
+
+        val refresh = resolveFeedRefreshTargets(classes)
+        assertEquals(expected.homePagerOnAttach, refresh.homePagerOnAttach.name)
+        assertEquals(expected.currentFeedGetter, refresh.currentFeedGetter)
+        assertEquals(expected.feedRefresh, refresh.feedRefresh)
+
+        val sheetCheck = resolveIncognitoTransitionSheetCheck(classes)
+        assertEquals("Lcom/reddit/incognito/data/d;", sheetCheck.definingClass)
+        assertEquals("a", sheetCheck.name)
 
         val sidebar = resolveRAllSidebarTargets(classes)
         assertEquals(expected.sidebarRowClass, sidebar.rowConstructor.definingClass)

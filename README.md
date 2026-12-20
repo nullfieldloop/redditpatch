@@ -12,8 +12,8 @@ in **Morphe Manager v2.11.0+** and the **`morphe-desktop` CLI** (v2.7.0+), and a
 |---|---|---|
 | Restore r/all feed | On | A real r/all, opened from the Popular tab (see below). |
 | Persistent anonymous browsing | On | Incognito stays on until you turn it off, including when opening posts. |
-| Quick anonymous toggle | On | One-tap Incognito without Reddit's confirmation screens. |
-| Hide navigation clutter | On | Hides Games and Reddit Answers in the bottom bar and adds RIF-style Refresh and Incognito tabs. |
+| Quick anonymous toggle | On | One-tap Incognito without Reddit's intro, confirmation or "You're incognito" screens. |
+| Hide navigation clutter | On | Hides Games and Reddit Answers in the bottom bar and adds RIF-style Refresh and Incognito tabs. Refresh scrolls the current Home feed to the top and reloads it. |
 | Hide UI clutter | On | Removes Games and Recently Visited from the drawer. |
 | Compact feed density | On | Classic (compact) feed by default; Reddit's view switcher still works. |
 | Disable video autoplay | On | Videos and GIFs don't autoplay. |

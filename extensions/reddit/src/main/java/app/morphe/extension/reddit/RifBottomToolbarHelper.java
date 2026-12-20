@@ -37,11 +37,48 @@ public final class RifBottomToolbarHelper {
 
     private static volatile boolean registered = false;
     private static volatile Context appContext = null;
+    private static volatile WeakReference<Object> homePagerRef = new WeakReference<>(null);
     private static volatile WeakReference<Activity> mainActivityRef = new WeakReference<>(null);
     private static volatile Object nativeRefreshTab = null;
     private static volatile Object nativeAnonTab = null;
 
     private RifBottomToolbarHelper() {}
+
+    /**
+     * HomePagerScreen's getter for the feed it is showing (L5 in 2649050). The Hide navigation clutter patch
+     * replaces this body with the name it found in the APK.
+     */
+    static String currentFeedMethodName() {
+        return "L5";
+    }
+
+    /**
+     * The feed screens' scroll-to-top-and-refresh method (u1 in 2649050), the one Reddit uses for its own
+     * back-to-top refresh. The Hide navigation clutter patch replaces this body with the name it found in the APK.
+     */
+    static String feedRefreshMethodName() {
+        return "u1";
+    }
+
+    /** Hooked at the start of HomePagerScreen.onAttach, so Refresh can reach the Home feed. */
+    public static void onHomePagerAttached(Object homePagerScreen) {
+        if (homePagerScreen != null) homePagerRef = new WeakReference<>(homePagerScreen);
+    }
+
+    /** Scrolls the current Home feed to the top and refreshes it. Returns false when that isn't possible. */
+    static boolean refreshCurrentFeed() {
+        Object pager = homePagerRef.get();
+        if (pager == null) return false;
+        try {
+            Object feed = pager.getClass().getMethod(currentFeedMethodName()).invoke(pager);
+            if (feed == null) return false;
+            feed.getClass().getMethod(feedRefreshMethodName()).invoke(feed);
+            return true;
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RifBottomToolbarHelper", t);
+            return false;
+        }
+    }
 
     /** The ID of one of Reddit's string resources, or 0 when it can't be found. */
     static int stringId(Context context, String name) {
@@ -188,6 +225,7 @@ public final class RifBottomToolbarHelper {
             if (tabEnum == null) return false;
             String name = tabEnum.toString();
             if ("Answers".equals(name)) {
+                if (refreshCurrentFeed()) return true;
                 Activity activity = mainActivityRef.get();
                 if (activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
                     triggerPullToRefresh(activity);

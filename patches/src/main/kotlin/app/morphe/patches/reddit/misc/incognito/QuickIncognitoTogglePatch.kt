@@ -113,11 +113,26 @@ internal fun resolveQuickIncognitoToggleTargets(classes: Collection<ClassDef>): 
     return QuickIncognitoToggleTargets(nuxCls, nuxEligible, nuxShow)
 }
 
+internal const val TRANSITION_DONT_SHOW_AGAIN_CHECK =
+    "Lcom/reddit/incognito/data/RedditIncognitoTransitionPrefsDelegate\$isDontShowAgainEnabled\$1;"
+
+/**
+ * RedditIncognitoTransitionPrefsDelegate's suspend isDontShowAgainEnabled() (`com.reddit.incognito.data.d.a` in
+ * 2649050), which reads "key_incognito_transition_dont_show_again". When it returns true, Reddit skips its
+ * "You're incognito" sheet, as if the user had tapped "Don't show again".
+ */
+internal fun resolveIncognitoTransitionSheetCheck(classes: Collection<ClassDef>): Method =
+    classes.singleMethod("isDontShowAgainEnabled(Continuation)") { _, m ->
+        m.returnType == "Ljava/lang/Object;" && m.params.size == 1 &&
+            m.usesString("key_incognito_transition_dont_show_again") &&
+            m.insns.any { insn -> methodRef(insn)?.let { it.definingClass == TRANSITION_DONT_SHOW_AGAIN_CHECK && it.name == "<init>" } == true }
+    }
+
 @Suppress("unused")
 val quickIncognitoTogglePatch = patch(
     name = "Quick anonymous toggle",
-    description = "Skips Reddit's Anonymous (Incognito) intro and confirmation screens, so Incognito turns on and off " +
-        "in one tap, including from the bottom bar's Incognito button.",
+    description = "Skips Reddit's Anonymous (Incognito) intro, confirmation and \"You're incognito\" screens, so " +
+        "Incognito turns on and off in one tap, including from the bottom bar's Incognito button.",
     default = true,
 ) {
     compatibleWith(AppCompatibility.Reddit)
@@ -135,6 +150,15 @@ val quickIncognitoTogglePatch = patch(
             """.trimIndent(),
         )
         mutable(targets.nuxShow).addInstructions(0, "return-void")
+
+        // Skip the "You're incognito" sheet shown after switching, as if "Don't show again" had been tapped.
+        mutable(resolveIncognitoTransitionSheetCheck(allClasses())).addInstructions(
+            0,
+            """
+                sget-object v0, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;
+                return-object v0
+            """.trimIndent(),
+        )
 
         // Capture live incognito NUX controller (which holds Session) at constructor exit.
         val nuxInit = nuxClass.methods.firstOrNull { it.name == "<init>" }

@@ -17,6 +17,9 @@ import app.morphe.patches.reddit.shared.insns
 import app.morphe.patches.reddit.shared.methodRef
 import app.morphe.patches.reddit.shared.mutable
 import app.morphe.patches.reddit.shared.params
+import app.morphe.patches.reddit.shared.referencesType
+import app.morphe.patches.reddit.shared.setExtensionString
+import app.morphe.patches.reddit.shared.usesField
 import app.morphe.patches.reddit.shared.usesString
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
@@ -113,6 +116,48 @@ internal fun resolveHideNavigationTargets(classes: Collection<ClassDef>): HideNa
     return HideNavigationTargets(gamesTabEligible, gamesDrawerEligible, answersPrefWrite)
 }
 
+internal const val HOME_FEED_SCREEN = "Lcom/reddit/feeds/home/impl/ui/HomeFeedScreen;"
+internal const val ON_FEED_REFRESH = "Lcom/reddit/feeds/ui/events/OnFeedRefresh;"
+internal const val HOME_PAGER_SCROLL_TO_TOP =
+    "Lcom/reddit/feedslegacy/switcher/impl/homepager/compose/HomePagerScreen\$HomePagerRevamped\$onScrollToTop\$1\$1\$1;"
+
+/**
+ * How the Refresh button reloads the feed the way Reddit's own "back to top and refresh" does:
+ * HomePagerScreen's current-feed getter (`L5` in 2649050), which Home's scroll-to-top coroutine uses, and the feed
+ * screens' scroll-to-top-and-refresh method (`u1` in 2649050), which sends a manual OnFeedRefresh. Home, Popular,
+ * Latest, News and Following all implement it through the same interface, so one name works for each.
+ */
+internal data class FeedRefreshTargets(
+    val homePagerOnAttach: Method,
+    val currentFeedGetter: String,
+    val feedRefresh: String,
+)
+
+internal fun resolveFeedRefreshTargets(classes: Collection<ClassDef>): FeedRefreshTargets {
+    val byType = classes.associateBy { it.type }
+
+    val scrollToTop = byType[HOME_PAGER_SCROLL_TO_TOP]
+        ?: throw PatchException("Missing Home scroll-to-top coroutine: $HOME_PAGER_SCROLL_TO_TOP")
+    val getter = scrollToTop.methods.asSequence().flatMap { it.insns.asSequence() }.mapNotNull { methodRef(it) }
+        .firstOrNull { it.definingClass == HOME_PAGER_SCREEN && it.parameterTypes.isEmpty() && it.returnType == BASE_SCREEN }
+        ?: throw PatchException("Missing HomePagerScreen current-feed getter in $HOME_PAGER_SCROLL_TO_TOP")
+
+    val homeFeed = byType[HOME_FEED_SCREEN] ?: throw PatchException("Missing HomeFeedScreen: $HOME_FEED_SCREEN")
+    val refreshes = homeFeed.methods.filter { m ->
+        m.params.isEmpty() && m.returnType == "V" && m.referencesType(ON_FEED_REFRESH) &&
+            m.usesField("Lcom/reddit/feeds/ui/events/FeedRefreshType;", "REFRESH_HOME_BACK_TO_TOP")
+    }
+    val refresh = refreshes.singleOrNull()
+        ?: throw PatchException("Expected one back-to-top refresh in $HOME_FEED_SCREEN, found ${refreshes.map { it.name }}")
+    // It must come from an interface the feed screens share, or other feeds wouldn't have it under this name.
+    val shared = homeFeed.interfaces.any { iface ->
+        byType[iface]?.methods?.any { it.name == refresh.name && it.params.isEmpty() && it.returnType == "V" } == true
+    }
+    if (!shared) throw PatchException("$HOME_FEED_SCREEN->${refresh.name}() is not an interface method")
+
+    return FeedRefreshTargets(resolveHomePagerOnAttach(classes), getter.name, refresh.name)
+}
+
 @Suppress("unused")
 val hideNavigationButtonsPatch = patch(
     name = "Hide navigation clutter",
@@ -132,6 +177,15 @@ val hideNavigationButtonsPatch = patch(
         mutable(targets.gamesTabEligible).addInstructions(0, returnFalse)
         mutable(targets.gamesDrawerEligible).addInstructions(0, returnFalse)
         mutable(targets.answersPrefWrite).addInstructions(0, "return-void")
+
+        // The Refresh button reloads the current Home feed through Reddit's own back-to-top refresh.
+        val refresh = resolveFeedRefreshTargets(allClasses())
+        setExtensionString(RIF_BOTTOM_TOOLBAR_HELPER, "currentFeedMethodName", refresh.currentFeedGetter)
+        setExtensionString(RIF_BOTTOM_TOOLBAR_HELPER, "feedRefreshMethodName", refresh.feedRefresh)
+        mutable(refresh.homePagerOnAttach).addInstructions(
+            0,
+            "invoke-static { p0 }, $RIF_BOTTOM_TOOLBAR_HELPER->onHomePagerAttached(Ljava/lang/Object;)V",
+        )
 
         val nav = resolveBottomNavTargets(allClasses())
 
