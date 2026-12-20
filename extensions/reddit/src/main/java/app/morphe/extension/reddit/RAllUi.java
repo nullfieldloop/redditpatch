@@ -412,15 +412,20 @@ final class RAllUi {
 
     /** Standard top bar: back/close icon, title, and room for trailing icon buttons. */
     static LinearLayout topBar(Context ctx, Icon navIcon, String title, View.OnClickListener onNav, int bg) {
+        return topBar(ctx, navIcon, title, onNav, bg, TEXT);
+    }
+
+    /** Top bar with its own icon and title color, such as white over the image viewer and video player. */
+    static LinearLayout topBar(Context ctx, Icon navIcon, String title, View.OnClickListener onNav, int bg, int fg) {
         LinearLayout bar = new LinearLayout(ctx);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(ctx, 4), 0, dp(ctx, 4), 0);
         bar.setBackgroundColor(bg);
-        ImageView nav = iconButton(ctx, navIcon, TEXT);
+        ImageView nav = iconButton(ctx, navIcon, fg);
         nav.setOnClickListener(onNav);
         bar.addView(nav);
-        TextView t = text(ctx, 16, TEXT, true);
+        TextView t = text(ctx, 16, fg, true);
         t.setText(title);
         t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);

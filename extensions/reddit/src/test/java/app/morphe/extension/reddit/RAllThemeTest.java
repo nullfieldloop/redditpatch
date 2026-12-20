@@ -70,7 +70,17 @@ public class RAllThemeTest {
         assertEquals(RAllTheme.LIGHT.bg, a.bg);
         assertEquals(0xFFE4DCCB, a.pill);
         assertEquals(0xFF6750A4, a.accent);
-        assertEquals(0xFF6750A4, a.upvote);
+        assertEquals(a.accent, a.upvote);
+    }
+
+    @Test
+    public void paleAccentIsDarkenedOnLightPages() {
+        int pale = 0xFF93D69A;
+        RAllTheme.Palette p = RAllTheme.LIGHT.withColors(0xFFFCCFF3, null, pale);
+        assertTrue(RAllTheme.contrast(p.accent, p.bg) >= RAllTheme.MIN_ACCENT_CONTRAST);
+        assertEquals(0xFF1870F4, RAllTheme.readable(0xFF1870F4, 0xFFFFFFFF, false));
+        int dark = RAllTheme.readable(0xFF0A1A3F, 0xFF0E1113, true);
+        assertTrue(RAllTheme.contrast(dark, 0xFF0E1113) >= RAllTheme.MIN_ACCENT_CONTRAST);
     }
 
     @Test

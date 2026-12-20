@@ -81,11 +81,23 @@ public final class RAllTheme {
             int md = background != null ? blend(b, fg, 0.06f) : mediaBg;
             int pl = secondary != null ? secondary : background != null ? blend(b, fg, dark ? 0.08f : 0.06f) : pill;
             int pa = secondary != null || background != null ? blend(pl, fg, 0.08f) : pillActive;
-            int ac = accentColor != null ? accentColor : accent;
-            int up = accentColor != null ? accentColor : upvote;
+            // MorpheApp tunes its accent to Reddit's theme, which may not be r/all's: keep it readable here.
+            int ac = accentColor != null ? readable(accentColor, b, dark) : accent;
+            int up = accentColor != null ? ac : upvote;
             return new Palette(dark, b, sf, dv, text, text2, pl, pa, ac, up, downvote, link, nsfw, spoiler, md,
                 ripple, incognitoBanner, signInBanner);
         }
+    }
+
+    /** Minimum contrast of an accent color against the page background (WCAG for icons and large text). */
+    static final double MIN_ACCENT_CONTRAST = 3.0;
+
+    /** {@code color}, darkened on a light page or lightened on a dark one until it stands out from {@code bg}. */
+    static int readable(int color, int bg, boolean dark) {
+        int c = color | 0xFF000000;
+        int toward = dark ? 0xFFFFFFFF : 0xFF000000;
+        for (int i = 0; i < 20 && contrast(c, bg) < MIN_ACCENT_CONTRAST; i++) c = blend(c, toward, 0.1f);
+        return c;
     }
 
     /** Reddit's dark theme, the colors r/all always used. */

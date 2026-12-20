@@ -190,6 +190,7 @@ public final class RAllActivity extends Activity {
     private LinearLayout forwardPill;
     /** Full-screen layers (post view, media viewer) above the feed, top-most last. */
     private final List<View> overlays = new ArrayList<>();
+    private final java.util.Set<View> mediaOverlays = new java.util.HashSet<>();
     private PostAdapter adapter;
 
     public static final class PostItem {
@@ -259,11 +260,6 @@ public final class RAllActivity extends Activity {
             getWindow().setDecorFitsSystemWindows(false);
             getWindow().setStatusBarColor(Color.TRANSPARENT);
             getWindow().setNavigationBarColor(Color.TRANSPARENT);
-            if (!shownPalette.dark && getWindow().getInsetsController() != null) {
-                int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                    | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                getWindow().getInsetsController().setSystemBarsAppearance(light, light);
-            }
         } catch (Throwable ignored) {
         }
 
@@ -381,6 +377,7 @@ public final class RAllActivity extends Activity {
             return WindowInsets.CONSUMED;
         });
         setContentView(contentFrame);
+        updateSystemBars();
         buildForwardPill();
         // targetSdk 36 enables predictive back: onBackPressed() is no longer called for the system Back gesture.
         if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -439,6 +436,33 @@ public final class RAllActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        recreateIfThemeChanged();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && !recreateIfThemeChanged()) updateSystemBars();
+    }
+
+    /**
+     * Rebuilds the screen when the theme setting, Reddit's theme or MorpheApp's colors changed while r/all was in
+     * the background. True when a rebuild was started.
+     */
+    private boolean recreateIfThemeChanged() {
+        if (shownPalette == null || isFinishing() || themeRecreatePending) return themeRecreatePending;
+        if (!RAllTheme.changedSince(this, shownPalette)) return false;
+        android.util.Log.i("redditpatch", "r/all theme changed, rebuilding the screen");
+        themeRecreatePending = true;
+        mainHandler.post(this::recreate);
+        return true;
+    }
+
+    private boolean themeRecreatePending;
+
+    @Override
     protected void onPause() {
         super.onPause();
         if (contentFrame != null) pausePlayers(contentFrame);
@@ -465,11 +489,9 @@ public final class RAllActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (RAllTheme.changedSince(this, shownPalette)) {
-            // The theme setting, Reddit's theme or MorpheApp's colors changed while r/all was in the background.
-            recreate();
-            return;
-        }
+        if (recreateIfThemeChanged()) return;
+        // Other code may restyle the bars when a screen resumes, so set them again once it has run.
+        if (contentFrame != null) contentFrame.post(this::updateSystemBars);
         IncognitoQuickToggleHelper.syncPersistenceWithLiveSession();
         refreshAccountContext();
     }
@@ -2606,6 +2628,33 @@ public final class RAllActivity extends Activity {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         overlays.add(v);
         if (forwardPill != null) forwardPill.setVisibility(View.GONE);
+        updateSystemBars();
+    }
+
+    /** Image viewer and video player: black in every theme, so the system bars go dark around them. */
+    private void pushMediaOverlay(View v) {
+        mediaOverlays.add(v);
+        pushOverlay(v);
+    }
+
+    /**
+     * Status and navigation bar look for what is on top: dark icons on a light r/all screen, light icons on a dark
+     * one or on the image viewer and video player. The area behind the bars matches.
+     */
+    private void updateSystemBars() {
+        try {
+            if (contentFrame == null || shownPalette == null) return;
+            boolean media = !overlays.isEmpty() && mediaOverlays.contains(overlays.get(overlays.size() - 1));
+            contentFrame.setBackgroundColor(media ? Color.BLACK : RAllUi.BG);
+            boolean lightBars = !shownPalette.dark && !media;
+            int mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            android.view.WindowInsetsController c = getWindow().getDecorView().getWindowInsetsController();
+            if (c == null) c = getWindow().getInsetsController();
+            if (c != null) c.setSystemBarsAppearance(lightBars ? mask : 0, mask);
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllActivity", t);
+        }
     }
 
     private void popOverlay() {
@@ -2625,6 +2674,7 @@ public final class RAllActivity extends Activity {
             return;
         }
         overlays.remove(overlays.size() - 1);
+        mediaOverlays.remove(v);
         releasePlayers(v);
         if (v == composerOverlay) {
             hideKeyboard(v);
@@ -2642,6 +2692,7 @@ public final class RAllActivity extends Activity {
             adapter.notifyDataSetChanged();
         }
         contentFrame.removeView(v);
+        updateSystemBars();
         if (overlays.isEmpty() && forwardSnapshot != null) showForwardPill();
     }
 
@@ -2731,7 +2782,7 @@ public final class RAllActivity extends Activity {
     }
 
     private void showImageViewer(List<String> urls, int index, String title) {
-        pushOverlay(new RAllImageViewer(this, urls, index, title, (v, u, w) -> loadAny(v, u, w, true),
+        pushMediaOverlay(new RAllImageViewer(this, urls, index, title, (v, u, w) -> loadAny(v, u, w, true),
             this::popOverlay));
     }
 
@@ -2745,7 +2796,8 @@ public final class RAllActivity extends Activity {
         overlay.addView(player, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        LinearLayout top = RAllUi.topBar(this, RAllUi.Icon.BACK, item.title, v -> popOverlay(), Color.TRANSPARENT);
+        LinearLayout top = RAllUi.topBar(this, RAllUi.Icon.BACK, item.title, v -> popOverlay(), Color.TRANSPARENT,
+            Color.WHITE);
         top.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             new int[]{Color.parseColor("#B3000000"), Color.TRANSPARENT}));
         ImageView ext = RAllUi.iconButton(this, RAllUi.Icon.OPEN_EXTERNAL, Color.WHITE);
@@ -2791,7 +2843,7 @@ public final class RAllActivity extends Activity {
             }
         });
         fullscreenVideoOverlay = overlay;
-        pushOverlay(overlay);
+        pushMediaOverlay(overlay);
         setVideoFullscreen(true);
         player.play(fromMs);
     }
@@ -3472,7 +3524,8 @@ public final class RAllActivity extends Activity {
         RAllVideoPlayer player = new RAllVideoPlayer(this, null, mp4, true, true, this::loadImage, poster);
         overlay.addView(player, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        LinearLayout top = RAllUi.topBar(this, RAllUi.Icon.CLOSE, p.title, v -> popOverlay(), Color.TRANSPARENT);
+        LinearLayout top = RAllUi.topBar(this, RAllUi.Icon.CLOSE, p.title, v -> popOverlay(), Color.TRANSPARENT,
+            Color.WHITE);
         overlay.addView(top, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
         player.setListener(new RAllVideoPlayer.Listener() {
@@ -3484,7 +3537,7 @@ public final class RAllActivity extends Activity {
                 top.animate().alpha(visible ? 1f : 0f).setDuration(150).start();
             }
         });
-        pushOverlay(overlay);
+        pushMediaOverlay(overlay);
         player.play(0);
     }
 
