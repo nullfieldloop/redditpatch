@@ -17,6 +17,7 @@ import app.morphe.patches.reddit.shared.insns
 import app.morphe.patches.reddit.shared.methodRef
 import app.morphe.patches.reddit.shared.mutable
 import app.morphe.patches.reddit.shared.params
+import app.morphe.patches.reddit.shared.usesString
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
@@ -24,8 +25,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
-internal const val GAMES_ELIGIBILITY_REPO = "Lcom/reddit/devplatform/data/repository/d;"
-internal const val DEVVIT_GAMES_REPO = "Lcom/reddit/devplatform/data/repository/g;"
+internal const val DEVPLATFORM_REPOSITORY_PACKAGE = "Lcom/reddit/devplatform/data/repository/"
 internal const val ANSWERS_PREFS = "Lcom/reddit/answers/data/preferences/a;"
 internal const val BOTTOM_NAV_CLICK_HANDLER = "Lcom/reddit/launch/bottomnav/b;"
 internal const val RIF_BOTTOM_TOOLBAR_HELPER = "Lapp/morphe/extension/reddit/RifBottomToolbarHelper;"
@@ -81,22 +81,33 @@ internal data class HideNavigationTargets(
 internal fun resolveHideNavigationTargets(classes: Collection<ClassDef>): HideNavigationTargets {
     val byType = classes.associateBy { it.type }
 
-    val gamesRepo = byType[GAMES_ELIGIBILITY_REPO]
-        ?: throw PatchException("Missing games eligibility repo: $GAMES_ELIGIBILITY_REPO")
-    val gamesTabEligible = gamesRepo.methods.singleOrNull {
-        it.name == "c" && it.parameterTypes.map(CharSequence::toString) == listOf("J") && it.returnType == "Z"
-    } ?: throw PatchException("Expected unique games eligibility method in $GAMES_ELIGIBILITY_REPO")
+    // The Games tab eligibility repository (devplatform repository `d`), found by its preference keys. Its
+    // eligibility check is the one (J)Z method: c in 2026.49.0 and 2026.50.0, b in 2026.51.0.
+    val gamesRepos = classes.filter { cls ->
+        cls.type.startsWith(DEVPLATFORM_REPOSITORY_PACKAGE) &&
+            cls.methods.any { it.usesString("devvit_games_tab") } &&
+            cls.methods.any { it.usesString("is_eligible_") }
+    }
+    val gamesRepo = gamesRepos.singleOrNull()
+        ?: throw PatchException("Expected one games eligibility repo, found ${gamesRepos.map { it.type }}")
+    val gamesTabEligible = gamesRepo.methods.singleOrNull { it.params == listOf("J") && it.returnType == "Z" }
+        ?: throw PatchException("Expected unique games eligibility method in ${gamesRepo.type}")
 
-    val devvitRepo = byType[DEVVIT_GAMES_REPO]
-        ?: throw PatchException("Missing Devvit games repo: $DEVVIT_GAMES_REPO")
-    val gamesDrawerEligible = devvitRepo.methods.singleOrNull {
-        it.name == "f" && it.parameterTypes.isEmpty() && it.returnType == "Z"
-    } ?: throw PatchException("Expected unique Devvit games flag method in $DEVVIT_GAMES_REPO")
+    // The Devvit data repository (devplatform repository `g`), found by its log tag. Its one ()Z method is the
+    // games drawer flag.
+    val devvitRepos = classes.filter { cls ->
+        cls.type.startsWith(DEVPLATFORM_REPOSITORY_PACKAGE) &&
+            cls.methods.any { it.usesString("devplat-custompost-devvitdatarepository") }
+    }
+    val devvitRepo = devvitRepos.singleOrNull()
+        ?: throw PatchException("Expected one Devvit data repo, found ${devvitRepos.map { it.type }}")
+    val gamesDrawerEligible = devvitRepo.methods.singleOrNull { it.params.isEmpty() && it.returnType == "Z" }
+        ?: throw PatchException("Expected unique Devvit games flag method in ${devvitRepo.type}")
 
     val answersPrefs = byType[ANSWERS_PREFS]
         ?: throw PatchException("Missing Reddit Answers prefs: $ANSWERS_PREFS")
     val answersPrefWrite = answersPrefs.methods.singleOrNull {
-        it.name == "a" && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;") && it.returnType == "V"
+        it.name == "a" && it.params == listOf("Ljava/lang/String;") && it.returnType == "V"
     } ?: throw PatchException("Expected unique Reddit Answers prefs method in $ANSWERS_PREFS")
 
     return HideNavigationTargets(gamesTabEligible, gamesDrawerEligible, answersPrefWrite)
@@ -113,35 +124,14 @@ val hideNavigationButtonsPatch = patch(
     dependsOn(redditExtensionPatch)
 
     execute {
-        val gamesRepo = mutableClassDefBy(GAMES_ELIGIBILITY_REPO)
-        val gamesMethod = gamesRepo.methods.firstOrNull {
-            it.name == "c" && it.parameterTypes.map(CharSequence::toString) == listOf("J") && it.returnType == "Z"
-        } ?: throw PatchException("Could not find games eligibility method in $GAMES_ELIGIBILITY_REPO")
-        gamesMethod.addInstructions(
-            0,
-            """
-                const/4 v0, 0x0
-                return v0
-            """.trimIndent(),
-        )
-
-        val devvitRepo = mutableClassDefBy(DEVVIT_GAMES_REPO)
-        val devvitMethod = devvitRepo.methods.firstOrNull {
-            it.name == "f" && it.parameterTypes.isEmpty() && it.returnType == "Z"
-        } ?: throw PatchException("Could not find Devvit games flag method in $DEVVIT_GAMES_REPO")
-        devvitMethod.addInstructions(
-            0,
-            """
-                const/4 v0, 0x0
-                return v0
-            """.trimIndent(),
-        )
-
-        val answersPrefs = mutableClassDefBy(ANSWERS_PREFS)
-        val answersMethod = answersPrefs.methods.firstOrNull {
-            it.name == "a" && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/String;") && it.returnType == "V"
-        } ?: throw PatchException("Could not find Reddit Answers prefs method in $ANSWERS_PREFS")
-        answersMethod.addInstructions(0, "return-void")
+        val targets = resolveHideNavigationTargets(allClasses())
+        val returnFalse = """
+            const/4 v0, 0x0
+            return v0
+        """.trimIndent()
+        mutable(targets.gamesTabEligible).addInstructions(0, returnFalse)
+        mutable(targets.gamesDrawerEligible).addInstructions(0, returnFalse)
+        mutable(targets.answersPrefWrite).addInstructions(0, "return-void")
 
         val nav = resolveBottomNavTargets(allClasses())
 
