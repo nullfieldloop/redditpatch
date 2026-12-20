@@ -1,7 +1,117 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "patches": [
+    {
+      "name": "Add/restore r/all feed",
+      "description": "Brings back a real r/all: a RIF-style feed with per-account sign-in, voting, comments, images, GIFs, videos, user profiles and Incognito support, opened from the Popular tab (or its own tab).",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.reddit.frontpage",
+          "name": "Reddit",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": null,
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "2026.49.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "rall-client-id",
+          "title": "r/all OAuth client ID",
+          "description": "Reddit installed-app client ID used to sign in for r/all. Leave empty to use the RedReader 1.27 default (same as rifpatch). Can also be overridden in the r/all setup panel.",
+          "required": false,
+          "type": "kotlin.String",
+          "default": null,
+          "values": null
+        },
+        {
+          "key": "rall-redirect-uri",
+          "title": "r/all OAuth redirect URI",
+          "description": "Redirect URI registered for the client ID above. Leave empty for the RedReader 1.27 default.",
+          "required": false,
+          "type": "kotlin.String",
+          "default": null,
+          "values": null
+        },
+        {
+          "key": "rall-user-agent",
+          "title": "r/all API user agent",
+          "description": "User agent sent to Reddit's OAuth API for r/all. Leave empty for the RedReader 1.27 default.",
+          "required": false,
+          "type": "kotlin.String",
+          "default": null,
+          "values": null
+        }
+      ]
+    },
+    {
+      "name": "Add/restore r/all in sidebar",
+      "description": "Adds an r/all row to the top of Reddit's sidebar that opens r/all, so it can be reached when Home has no feed tabs. Can be switched off in redditpatch settings.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.reddit.frontpage",
+          "name": "Reddit",
+          "description": null,
+          "apkFileType": null,
+          "appIconColor": null,
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "2026.49.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
     {
       "name": "Change app name",
       "description": "Renames the app, and can change the package name so it installs alongside the official Reddit app.",
@@ -574,120 +684,10 @@
       "options": []
     },
     {
-      "name": "Restore r/all feed",
-      "description": "Brings back a real r/all: a RIF-style feed with per-account sign-in, voting, comments, images, GIFs, videos, user profiles and Incognito support, opened from the Popular tab (or its own tab).",
-      "default": true,
-      "category": null,
-      "compatiblePackages": [
-        {
-          "packageName": "com.reddit.frontpage",
-          "name": "Reddit",
-          "description": null,
-          "apkFileType": null,
-          "appIconColor": null,
-          "signatures": null,
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "2026.49.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 32,
-              "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
-            },
-            {
-              "version": "2026.50.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 32,
-              "description": null
-            },
-            {
-              "version": "2026.51.0",
-              "versionCodes": null,
-              "isExperimental": true,
-              "minSdk": 32,
-              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
-            }
-          ]
-        }
-      ],
-      "options": [
-        {
-          "key": "rall-client-id",
-          "title": "r/all OAuth client ID",
-          "description": "Reddit installed-app client ID used to sign in for r/all. Leave empty to use the RedReader 1.27 default (same as rifpatch). Can also be overridden in the r/all setup panel.",
-          "required": false,
-          "type": "kotlin.String",
-          "default": null,
-          "values": null
-        },
-        {
-          "key": "rall-redirect-uri",
-          "title": "r/all OAuth redirect URI",
-          "description": "Redirect URI registered for the client ID above. Leave empty for the RedReader 1.27 default.",
-          "required": false,
-          "type": "kotlin.String",
-          "default": null,
-          "values": null
-        },
-        {
-          "key": "rall-user-agent",
-          "title": "r/all API user agent",
-          "description": "User agent sent to Reddit's OAuth API for r/all. Leave empty for the RedReader 1.27 default.",
-          "required": false,
-          "type": "kotlin.String",
-          "default": null,
-          "values": null
-        }
-      ]
-    },
-    {
       "name": "Sanitize share links",
       "description": "Shares the full post link with tracking parameters removed, instead of a reddit.com/.../s/ short link. Can be switched off in redditpatch settings. Off by default because MorpheApp/morphe-patches has its own version.",
       "default": false,
       "category": "Privacy and ads",
-      "compatiblePackages": [
-        {
-          "packageName": "com.reddit.frontpage",
-          "name": "Reddit",
-          "description": null,
-          "apkFileType": null,
-          "appIconColor": null,
-          "signatures": null,
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "2026.49.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 32,
-              "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
-            },
-            {
-              "version": "2026.50.0",
-              "versionCodes": null,
-              "isExperimental": false,
-              "minSdk": 32,
-              "description": null
-            },
-            {
-              "version": "2026.51.0",
-              "versionCodes": null,
-              "isExperimental": true,
-              "minSdk": 32,
-              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
-      "name": "r/all in sidebar",
-      "description": "Adds an r/all row to the top of Reddit's sidebar that opens r/all, so it can be reached when Home has no feed tabs. Can be switched off in redditpatch settings.",
-      "default": true,
-      "category": null,
       "compatiblePackages": [
         {
           "packageName": "com.reddit.frontpage",
