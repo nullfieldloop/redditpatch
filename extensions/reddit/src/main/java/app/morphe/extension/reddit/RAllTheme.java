@@ -168,7 +168,7 @@ public final class RAllTheme {
         // Pitch black is a choice of its own, so MorpheApp's background doesn't replace it.
         if (RAllFeedHelper.isUseMorpheThemeEnabled()) {
             p = p.withColors(mode == Mode.BLACK ? null : MorpheTheme.background(dark),
-                mode == Mode.BLACK ? null : MorpheTheme.secondary(dark), MorpheTheme.accent());
+                mode == Mode.BLACK ? null : MorpheTheme.secondary(dark), MorpheTheme.accent(ctx));
         }
         return p;
     }
@@ -236,7 +236,6 @@ public final class RAllTheme {
         private static final int STOCK_DARK_BG = 0xFF0E1113;
         private static final int STOCK_LIGHT_SECONDARY = 0xFFE5EBEE;
         private static final int STOCK_DARK_SECONDARY = 0xFF2A3236;
-        private static final int STOCK_BRAND = 0xFFFF4500;
 
         private MorpheTheme() {}
 
@@ -264,16 +263,22 @@ public final class RAllTheme {
             return changed(callInt("getSecondaryBackgroundColor", stock, dark), stock);
         }
 
-        static Integer accent() {
+        /**
+         * The accent color picked in MorpheApp's Theme settings, as picked. MorpheApp's own brand color is tuned to
+         * Reddit's theme, which may not match r/all's, so r/all reads the choice and adjusts it itself.
+         */
+        static Integer accent(Context ctx) {
             Class<?> c = themeClass();
             if (c == null) return null;
             try {
-                Method m = c.getMethod("brandColor", long.class);
-                // MorpheApp passes Compose colors: an sRGB color sits in the upper 32 bits.
-                long stock = ((long) STOCK_BRAND) << 32;
-                long result = (Long) m.invoke(null, stock);
-                if (result == stock || (int) result != 0) return null;
-                return (int) (result >>> 32) | 0xFF000000;
+                Object supported = c.getMethod("isAccentSupported").invoke(null);
+                if (!Boolean.TRUE.equals(supported)) return null;
+                Class<?> settings = Class.forName(MorpheDefaults.MORPHE_SETTINGS_CLASS, true, c.getClassLoader());
+                Object setting = settings.getField("THEME_ACCENT").get(null);
+                Object choice = setting.getClass().getMethod("get").invoke(setting);
+                if (!(choice instanceof Enum) || "APP_DEFAULT".equals(((Enum<?>) choice).name())) return null;
+                Object color = choice.getClass().getMethod("getColor", Context.class).invoke(choice, ctx);
+                return color instanceof Integer ? (Integer) color | 0xFF000000 : null;
             } catch (Throwable t) {
                 return null;
             }

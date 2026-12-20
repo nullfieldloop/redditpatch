@@ -79,6 +79,9 @@ public class RAllThemeTest {
         RAllTheme.Palette p = RAllTheme.LIGHT.withColors(0xFFFCCFF3, null, pale);
         assertTrue(RAllTheme.contrast(p.accent, p.bg) >= RAllTheme.MIN_ACCENT_CONTRAST);
         assertEquals(0xFF1870F4, RAllTheme.readable(0xFF1870F4, 0xFFFFFFFF, false));
+        // A pale accent already stands out on a dark page and is left alone there.
+        assertEquals(0xFF81C784, RAllTheme.readable(0xFF81C784, 0xFF001029, true));
+        assertEquals(0xFF81C784, RAllTheme.readable(0xFF81C784, 0xFF000000, true));
         int dark = RAllTheme.readable(0xFF0A1A3F, 0xFF0E1113, true);
         assertTrue(RAllTheme.contrast(dark, 0xFF0E1113) >= RAllTheme.MIN_ACCENT_CONTRAST);
     }
