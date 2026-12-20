@@ -9,9 +9,11 @@ package app.morphe.patches.reddit
 import app.morphe.patches.reddit.ad.hideAdsPatch
 import app.morphe.patches.reddit.layout.clutter.hideClutterPatch
 import app.morphe.patches.reddit.layout.density.compactFeedDensityPatch
+import app.morphe.patches.reddit.layout.filter.mainFeedSubredditFilterPatch
 import app.morphe.patches.reddit.layout.media.disableAutoplayPatch
 import app.morphe.patches.reddit.layout.navigation.disableAutoRefreshPatch
 import app.morphe.patches.reddit.layout.navigation.hideNavigationButtonsPatch
+import app.morphe.patches.reddit.layout.navigation.rAllSidebarPatch
 import app.morphe.patches.reddit.layout.navigation.restoreRAllPatch
 import app.morphe.patches.reddit.misc.changeAppNamePatch
 import app.morphe.patches.reddit.misc.incognito.persistentIncognitoPatch
@@ -45,7 +47,22 @@ class PatchBundleContractTest {
         disableAutoplayPatch,
         compactFeedDensityPatch,
         disableAutoRefreshPatch,
+        mainFeedSubredditFilterPatch,
+        rAllSidebarPatch,
     )
+
+    @Test
+    fun `r_all patches are the only ones without a category, so Morphe Manager lists them first`() {
+        // Manager shows uncategorized patches first, then each category in alphabetical order.
+        for (patch in allUserPatches) {
+            val isRAll = patch.name!!.contains("r/all")
+            assertEquals(
+                isRAll,
+                patch.category == null,
+                "Patch '${patch.name}' must ${if (isRAll) "have no" else "have a"} category",
+            )
+        }
+    }
 
     @Test
     fun `all user-facing patches have unique names, non-blank descriptions, and target Reddit 2026_49_0 to 2026_51_0`() {
