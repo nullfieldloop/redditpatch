@@ -789,6 +789,7 @@ public final class RAllActivity extends Activity {
     private void showOverflowMenu(View anchor) {
         PopupMenu menu = new PopupMenu(this, anchor);
         Menu m = menu.getMenu();
+        m.add(0, 8, 0, "Go to subreddit…");
         m.add(0, 1, 0, "Return to r/all after posts").setCheckable(true)
             .setChecked(RAllFeedHelper.isReturnToRAllEnabled());
         m.add(0, 2, 1, compactView ? "Card view" : "Compact view");
@@ -799,7 +800,6 @@ public final class RAllActivity extends Activity {
         m.add(0, 6, 5, "Bring back Popular (r/all as own tab)").setCheckable(true)
             .setChecked(RAllFeedHelper.isSeparateTabEnabled());
         m.add(0, 7, 6, "All redditpatch settings…");
-        m.add(0, 8, -1, "Go to subreddit…");
         menu.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 8:
@@ -1520,10 +1520,12 @@ public final class RAllActivity extends Activity {
                         revealed.clear();
                     }
                     posts.addAll(result.items);
-                    afterToken = result.after;
+                    // A page with no posts at all ends the listing, even if Reddit sent an "after" token (it does
+                    // for an unknown subreddit, which it answers with subreddit search results).
+                    afterToken = fetched == 0 ? null : result.after;
                     adapter.notifyDataSetChanged();
                     statusView.setVisibility(posts.isEmpty() ? View.VISIBLE : View.GONE);
-                    if (posts.isEmpty()) statusView.setText(fetched == 0 && reset && path.startsWith("/r/")
+                    if (posts.isEmpty()) statusView.setText(fetched == 0 && path.startsWith("/r/")
                         ? RAllFormat.pathTitle(path) + " has no posts, or doesn't exist."
                         : "No posts returned.");
                     footerView.setText(afterToken != null ? "Loading…" : "You've reached the end");
