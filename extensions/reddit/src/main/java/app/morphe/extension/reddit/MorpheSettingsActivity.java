@@ -196,6 +196,18 @@ public class MorpheSettingsActivity extends Activity {
         filterBtn.setOnClickListener(v -> SubredditFilterEditor.show(this,
             () -> filterBtn.setText("Filtered subreddits: " + SubredditFilterEditor.summary())));
         root.addView(filterBtn);
+        addSwitch(root, pad, "Filter keywords in r/all", RAllFeedHelper.isKeywordFilterEnabled(),
+            RAllFeedHelper::setKeywordFilterEnabled);
+        Button keywordBtn = new Button(this);
+        keywordBtn.setAllCaps(false);
+        keywordBtn.setText("Filtered keywords: " + KeywordFilterEditor.summary());
+        keywordBtn.setOnClickListener(v -> KeywordFilterEditor.show(this,
+            () -> keywordBtn.setText("Filtered keywords: " + KeywordFilterEditor.summary())));
+        root.addView(keywordBtn);
+        if (MorpheDefaults.isMorpheInstalled()) {
+            addSwitch(root, pad, "Use Morphe's filters in r/all", RAllFeedHelper.isUseMorpheFiltersEnabled(),
+                RAllFeedHelper::setUseMorpheFiltersEnabled);
+        }
         addSwitch(root, pad, "Dim read posts in r/all", RAllFeedHelper.isDimReadEnabled(),
             RAllFeedHelper::setDimReadEnabled);
         addSwitch(root, pad, "Hide read posts in r/all", RAllFeedHelper.isHideReadEnabled(),

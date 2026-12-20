@@ -293,6 +293,25 @@ public final class MorpheSettingsBridge {
             return true;
         });
         rall.addPreference(filterList);
+        sw(ctx, rall, "rall_keyword_filter", "Filter keywords in r/all",
+            "Hide r/all posts with the words below in the title or text",
+            RAllFeedHelper.isKeywordFilterEnabled(), RAllFeedHelper::setKeywordFilterEnabled);
+        Preference keywordList = new Preference(ctx);
+        keywordList.setKey("redditpatch_rall_keyword_filter_list");
+        keywordList.setPersistent(false);
+        keywordList.setTitle("Filtered keywords");
+        keywordList.setSummary(KeywordFilterEditor.summary());
+        keywordList.setOnPreferenceClickListener(p -> {
+            KeywordFilterEditor.show(ctx, () -> p.setSummary(KeywordFilterEditor.summary()));
+            return true;
+        });
+        rall.addPreference(keywordList);
+        if (MorpheDefaults.isMorpheInstalled()) {
+            sw(ctx, rall, "rall_use_morphe_filters", "Use Morphe's filters in r/all",
+                "Also hide r/all posts that match Morphe's Keyword, Subreddit and Flair filters ("
+                    + RAllFeedHelper.morpheFilterCount() + " rules now)",
+                RAllFeedHelper.isUseMorpheFiltersEnabled(), RAllFeedHelper::setUseMorpheFiltersEnabled);
+        }
         sw(ctx, rall, "rall_dim_read", "Dim read posts",
             "Grey out titles of posts you've already opened in r/all",
             RAllFeedHelper.isDimReadEnabled(), RAllFeedHelper::setDimReadEnabled);
@@ -401,6 +420,10 @@ public final class MorpheSettingsBridge {
         setChecked(page, "rall_comment_nav", RAllFeedHelper.isCommentNavEnabled());
         Preference filterList = page.findPreference("redditpatch_rall_subreddit_filter_list");
         if (filterList != null) filterList.setSummary(SubredditFilterEditor.summary());
+        setChecked(page, "rall_keyword_filter", RAllFeedHelper.isKeywordFilterEnabled());
+        setChecked(page, "rall_use_morphe_filters", RAllFeedHelper.isUseMorpheFiltersEnabled());
+        Preference keywordList = page.findPreference("redditpatch_rall_keyword_filter_list");
+        if (keywordList != null) keywordList.setSummary(KeywordFilterEditor.summary());
         setChecked(page, "persistent_incognito", RedditPatchSettings.isPersistentIncognitoEnabled());
         setChecked(page, "rif_bottom_toolbar", RedditPatchSettings.isRifBottomToolbarEnabled());
         setChecked(page, "hide_drawer_clutter", RedditPatchSettings.isHideDrawerClutterEnabled());

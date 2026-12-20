@@ -68,6 +68,9 @@ public final class RAllFeedHelper {
     static final String KEY_FORWARD_HIDE_SCROLL_DP = "rall_forward_hide_scroll_dp";
     static final String KEY_SUBREDDIT_FILTER_ENABLED = "rall_subreddit_filter_enabled";
     static final String KEY_SUBREDDIT_FILTER_LIST = "rall_subreddit_filter_list";
+    static final String KEY_KEYWORD_FILTER_ENABLED = "rall_keyword_filter_enabled";
+    static final String KEY_KEYWORD_FILTER_LIST = "rall_keyword_filter_list";
+    static final String KEY_USE_MORPHE_FILTERS = "rall_use_morphe_filters";
     static final String KEY_DIM_READ = "rall_dim_read_posts";
     static final String KEY_HIDE_READ = "rall_hide_read_posts";
     static final String KEY_READ_IDS = "rall_read_post_ids";
@@ -221,6 +224,102 @@ public final class RAllFeedHelper {
     public static SubredditFilter activeSubredditFilter(String path) {
         if (!isSubredditFilterEnabled() || !SubredditFilter.appliesToPath(path)) return null;
         SubredditFilter f = getSubredditFilter();
+        return f.isEmpty() ? null : f;
+    }
+
+    /** Hide r/all posts whose title or text matches the keyword list. */
+    public static boolean isKeywordFilterEnabled() { return flag(KEY_KEYWORD_FILTER_ENABLED, true); }
+    public static void setKeywordFilterEnabled(boolean v) { setFlag(KEY_KEYWORD_FILTER_ENABLED, v); }
+
+    public static KeywordFilter getKeywordFilter() {
+        SharedPreferences sp = navPrefs();
+        return KeywordFilter.parse(sp == null ? null : sp.getString(KEY_KEYWORD_FILTER_LIST, ""));
+    }
+
+    public static void setKeywordFilter(KeywordFilter filter) {
+        SharedPreferences sp = navPrefs();
+        if (sp != null) sp.edit().putString(KEY_KEYWORD_FILTER_LIST, filter.serialize()).apply();
+    }
+
+    /** Also apply MorpheApp's keyword, subreddit and flair filters in r/all. */
+    public static boolean isUseMorpheFiltersEnabled() { return flag(KEY_USE_MORPHE_FILTERS, true); }
+    public static void setUseMorpheFiltersEnabled(boolean v) { setFlag(KEY_USE_MORPHE_FILTERS, v); }
+
+    static final String MORPHE_KEYWORD_FILTERS = "morphe_keyword_filters";
+    static final String MORPHE_SUBREDDIT_FILTERS = "morphe_subreddit_filters";
+    static final String MORPHE_FLAIR_FILTERS = "morphe_flair_filters";
+
+    /** Compiled MorpheApp lists, kept until the stored text changes. */
+    private static final class MorpheLists {
+        final String keywordsRaw, subredditsRaw, flairsRaw;
+        final java.util.List<java.util.regex.Pattern> keywords, subreddits;
+        final java.util.Set<String> flairs;
+
+        MorpheLists(String k, String s, String f) {
+            keywordsRaw = k; subredditsRaw = s; flairsRaw = f;
+            keywords = KeywordFilter.compileRegexLines(k);
+            subreddits = KeywordFilter.compileRegexLines(s);
+            flairs = RAllPostFilter.parseFlairRules(f);
+        }
+
+        boolean same(String k, String s, String f) {
+            return keywordsRaw.equals(k) && subredditsRaw.equals(s) && flairsRaw.equals(f);
+        }
+
+        int count() { return keywords.size() + subreddits.size() + flairs.size(); }
+    }
+
+    private static volatile MorpheLists morpheLists = new MorpheLists("", "", "");
+
+    /** MorpheApp's filter lists. They are only read, never written: MorpheApp's own screen owns them. */
+    private static MorpheLists morpheLists() {
+        Context ctx = appContext;
+        if (ctx == null) return morpheLists;
+        SharedPreferences sp = ctx.getSharedPreferences(MorpheDefaults.MORPHE_PREFS, Context.MODE_PRIVATE);
+        String k = readString(sp, MORPHE_KEYWORD_FILTERS);
+        String s = readString(sp, MORPHE_SUBREDDIT_FILTERS);
+        String f = readString(sp, MORPHE_FLAIR_FILTERS);
+        MorpheLists current = morpheLists;
+        if (!current.same(k, s, f)) morpheLists = current = new MorpheLists(k, s, f);
+        return current;
+    }
+
+    private static String readString(SharedPreferences sp, String key) {
+        try {
+            String v = sp.getString(key, "");
+            return v == null ? "" : v;
+        } catch (ClassCastException e) {
+            return "";
+        }
+    }
+
+    /** Number of MorpheApp filter rules r/all can use, for the settings summary. */
+    public static int morpheFilterCount() {
+        return morpheLists().count();
+    }
+
+    /**
+     * Everything that hides posts on a listing path, or null when nothing is hidden there. Subreddit lists apply to
+     * mixed feeds only; keywords and flairs apply everywhere except user profiles.
+     */
+    public static RAllPostFilter activePostFilter(String path) {
+        boolean mixed = SubredditFilter.appliesToPath(path);
+        boolean content = KeywordFilter.appliesToPath(path);
+        SubredditFilter subs = mixed ? activeSubredditFilter(path) : null;
+        KeywordFilter kw = null;
+        if (content && isKeywordFilterEnabled()) {
+            KeywordFilter k = getKeywordFilter();
+            if (!k.isEmpty()) kw = k;
+        }
+        java.util.List<java.util.regex.Pattern> mk = null, ms = null;
+        java.util.Set<String> mf = null;
+        if (isUseMorpheFiltersEnabled()) {
+            MorpheLists m = morpheLists();
+            if (content) { mk = m.keywords; mf = m.flairs; }
+            if (mixed) ms = m.subreddits;
+        }
+        ReadPostStore read = isHideReadEnabled() ? readPosts() : null;
+        RAllPostFilter f = new RAllPostFilter(subs, kw, mk, ms, mf, read);
         return f.isEmpty() ? null : f;
     }
 

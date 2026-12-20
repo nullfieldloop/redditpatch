@@ -43,6 +43,10 @@ in **Morphe Manager v2.11.0+** and the **`morphe-desktop` CLI** (v2.7.0+), and a
 - "Back to where you were" after refreshing, and a "Forward to r/all" bar after leaving it; both hide after
   you scroll a set distance.
 - Subreddit filter: long-press a post to filter its subreddit, or edit the list in settings.
+- Keyword filter: hides posts with chosen words in the title or text (whole words, ignoring case; `word*` for
+  words starting with it, `/.../` for a regular expression). Long-press a post to add one, or edit the list in
+  settings. With `MorpheApp/morphe-patches` applied, r/all also uses Morphe's Keyword, Subreddit and Flair
+  filters (**Use Morphe's filters in r/all**).
 - Video sound is off by default (**Video sound in r/all**). The speaker button in any video turns it on or off
   for every video, or only that video if **Speaker button applies to all videos** is off. Videos play with
   Reddit's separate audio track.

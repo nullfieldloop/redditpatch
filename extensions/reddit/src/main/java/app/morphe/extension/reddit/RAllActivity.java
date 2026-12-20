@@ -400,6 +400,15 @@ public final class RAllActivity extends Activity {
         updateTitle();
         posts.clear();
         posts.addAll(c.posts);
+        // Drop posts filtered since the cache was saved. Read posts stay: they were on screen a moment ago.
+        RAllPostFilter filter = RAllFeedHelper.activePostFilter(currentPath);
+        if (filter != null) {
+            java.util.Iterator<PostItem> it = posts.iterator();
+            while (it.hasNext()) {
+                PostItem p = it.next();
+                if (filter.hides(null, p.subreddit, p.title, p.selftext, p.flair)) it.remove();
+            }
+        }
         afterToken = c.after;
         adapter.notifyDataSetChanged();
         footerView.setText(afterToken != null ? "Loading…" : "You've reached the end");
@@ -641,25 +650,70 @@ public final class RAllActivity extends Activity {
         listView.setSelection(0);
     }
 
-    /** Long-press menu on a post: open or filter its subreddit. */
+    /** Long-press menu on a post: open or filter its subreddit, or filter a keyword. */
     private void showPostMenu(View anchor, PostItem item) {
-        if (item.subreddit == null || item.subreddit.isEmpty()) return;
+        boolean hasSubreddit = item.subreddit != null && !item.subreddit.isEmpty();
         PopupMenu menu = new PopupMenu(this, anchor);
         Menu m = menu.getMenu();
-        m.add(0, 1, 0, "Open r/" + item.subreddit);
-        boolean filtered = RAllFeedHelper.getSubredditFilter().matches(item.subreddit);
-        m.add(0, 2, 1, filtered ? "Unfilter r/" + item.subreddit : "Filter r/" + item.subreddit);
+        if (hasSubreddit) {
+            m.add(0, 1, 0, "Open r/" + item.subreddit);
+            boolean filtered = RAllFeedHelper.getSubredditFilter().matches(item.subreddit);
+            m.add(0, 2, 1, filtered ? "Unfilter r/" + item.subreddit : "Filter r/" + item.subreddit);
+        }
+        m.add(0, 3, 2, "Filter keyword…");
         menu.setOnMenuItemClickListener(mi -> {
             if (mi.getItemId() == 1) {
                 openSubreddit(item);
             } else if (mi.getItemId() == 2) {
                 toggleSubredditFilter(item.subreddit);
+            } else if (mi.getItemId() == 3) {
+                askKeywordFilter();
             } else {
                 return false;
             }
             return true;
         });
         menu.show();
+    }
+
+    /** Asks for a word or phrase, adds it to the keyword list and drops matching posts on screen. */
+    private void askKeywordFilter() {
+        android.widget.EditText input = new android.widget.EditText(this);
+        input.setSingleLine(true);
+        input.setHint("Word or phrase");
+        int pad = dp(20);
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(pad, pad / 2, pad, 0);
+        box.addView(input);
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Filter keyword")
+            .setMessage("Hides r/all posts with this word in the title or text. End it with * to match words "
+                + "that start with it.")
+            .setView(box)
+            .setPositiveButton("Filter", (d, w) -> addKeywordFilter(input.getText().toString()))
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    private void addKeywordFilter(String entry) {
+        if (KeywordFilter.normalize(entry) == null) return;
+        KeywordFilter current = RAllFeedHelper.getKeywordFilter();
+        if (KeywordFilter.compile(entry) == null) {
+            Toast.makeText(this, "That isn't a valid filter", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        RAllFeedHelper.setKeywordFilter(current.with(entry));
+        if (!RAllFeedHelper.isKeywordFilterEnabled()) RAllFeedHelper.setKeywordFilterEnabled(true);
+        if (KeywordFilter.appliesToPath(currentPath)) {
+            KeywordFilter only = KeywordFilter.parse(entry);
+            java.util.Iterator<PostItem> it = posts.iterator();
+            while (it.hasNext()) {
+                PostItem p = it.next();
+                if (only.matches(p.title, p.selftext)) it.remove();
+            }
+            adapter.notifyDataSetChanged();
+        }
+        Toast.makeText(this, "\"" + KeywordFilter.normalize(entry) + "\" filtered from r/all", Toast.LENGTH_SHORT).show();
     }
 
     private void toggleSubredditFilter(String subreddit) {
@@ -1391,17 +1445,13 @@ public final class RAllActivity extends Activity {
                 String url = RAllFormat.buildListingUrl("https://oauth.reddit.com", path, s, t, after);
                 String json = fetchAuthorizedJson(url, token, userAgent());
                 PageResult result = parseListingJson(json);
-                SubredditFilter filter = RAllFeedHelper.activeSubredditFilter(path);
+                RAllPostFilter filter = RAllFeedHelper.activePostFilter(path);
                 int fetched = result.items.size();
-                boolean hideRead = RAllFeedHelper.isHideReadEnabled();
-                if (filter != null || hideRead) {
-                    ReadPostStore read = hideRead ? RAllFeedHelper.readPosts() : null;
+                if (filter != null) {
                     java.util.Iterator<PostItem> it = result.items.iterator();
                     while (it.hasNext()) {
                         PostItem p = it.next();
-                        if ((filter != null && filter.matches(p.subreddit)) || (read != null && read.contains(p.id))) {
-                            it.remove();
-                        }
+                        if (filter.hides(p.id, p.subreddit, p.title, p.selftext, p.flair)) it.remove();
                     }
                 }
                 final boolean wholePageFiltered = fetched > 0 && result.items.isEmpty();
@@ -1419,10 +1469,13 @@ public final class RAllActivity extends Activity {
                     statusView.setVisibility(posts.isEmpty() ? View.VISIBLE : View.GONE);
                     if (posts.isEmpty()) statusView.setText("No posts returned.");
                     footerView.setText(afterToken != null ? "Loading…" : "You've reached the end");
-                    if (wholePageFiltered && afterToken != null) {
+                    emptyPagesInARow = wholePageFiltered ? (reset ? 0 : emptyPagesInARow) + 1 : 0;
+                    if (wholePageFiltered && afterToken != null && emptyPagesInARow < MAX_EMPTY_PAGES) {
                         // Every post on this page was filtered: fetch the next one instead of stalling.
                         statusView.setVisibility(View.GONE);
                         mainHandler.post(() -> { if (!loading) loadPage(false); });
+                    } else if (wholePageFiltered && posts.isEmpty()) {
+                        statusView.setText("Every post here matches your filters.");
                     }
                     if (reset) {
                         listView.setSelection(0);
@@ -1461,6 +1514,9 @@ public final class RAllActivity extends Activity {
     }
 
     private int loadGeneration = 0;
+    /** Pages in a row where filters hid every post. Loading stops after a few so a broad filter can't loop. */
+    private int emptyPagesInARow = 0;
+    private static final int MAX_EMPTY_PAGES = 5;
 
     private void openPost(PostItem item) {
         if (item == null || TextUtils.isEmpty(item.permalink)) return;
