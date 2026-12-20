@@ -656,7 +656,7 @@ public final class RAllFeedHelper {
 
     /** Opens r/all from the "r/all" row in Reddit's sidebar. */
     static void openFromSidebar() {
-        launchRAll(false, false);
+        launchRAll(false, 0);
     }
 
     /** Opens r/all on a random subreddit, from the "r/random" or "r/randnsfw" row in Reddit's sidebar. */
