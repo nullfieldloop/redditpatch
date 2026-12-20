@@ -89,8 +89,8 @@ public final class RAllTheme {
         }
     }
 
-    /** Minimum contrast of an accent color against the page background (WCAG for icons and large text). */
-    static final double MIN_ACCENT_CONTRAST = 3.0;
+    /** Minimum contrast of an accent color against the page background. The accent also colors text and thin bars. */
+    static final double MIN_ACCENT_CONTRAST = 4.5;
 
     /** {@code color}, darkened on a light page or lightened on a dark one until it stands out from {@code bg}. */
     static int readable(int color, int bg, boolean dark) {

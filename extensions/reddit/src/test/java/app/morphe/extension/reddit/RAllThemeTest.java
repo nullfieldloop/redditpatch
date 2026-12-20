@@ -82,6 +82,9 @@ public class RAllThemeTest {
         // A pale accent already stands out on a dark page and is left alone there.
         assertEquals(0xFF81C784, RAllTheme.readable(0xFF81C784, 0xFF001029, true));
         assertEquals(0xFF81C784, RAllTheme.readable(0xFF81C784, 0xFF000000, true));
+        // Material You's middle blue is lightened on dark blue and darkened on pink.
+        assertTrue(RAllTheme.contrast(RAllTheme.readable(0xFF6076AC, 0xFF001029, true), 0xFF001029) >= 4.5);
+        assertTrue(RAllTheme.contrast(RAllTheme.readable(0xFF6076AC, 0xFFFCCFF3, false), 0xFFFCCFF3) >= 4.5);
         int dark = RAllTheme.readable(0xFF0A1A3F, 0xFF0E1113, true);
         assertTrue(RAllTheme.contrast(dark, 0xFF0E1113) >= RAllTheme.MIN_ACCENT_CONTRAST);
     }
