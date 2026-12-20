@@ -332,7 +332,12 @@ public final class RAllActivity extends Activity {
         footerView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         footerView.setPadding(0, dp(18), 0, dp(18));
         footerView.setOnClickListener(v -> {
-            if (loadFailed) loadPage(posts.isEmpty());
+            if (loadFailed) {
+                loadPage(posts.isEmpty());
+            } else if (emptyPagesInARow >= MAX_EMPTY_PAGES && afterToken != null && !loading) {
+                emptyPagesInARow = 0;
+                loadPage(false);
+            }
         });
         listView.addFooterView(footerView, null, false);
 
@@ -356,7 +361,8 @@ public final class RAllActivity extends Activity {
             @Override
             public void onScroll(AbsListView view, int first, int visible, int total) {
                 trackForwardScroll(view, first);
-                if (!loading && !loadFailed && afterToken != null && total > 0 && first + visible >= total - 5) {
+                if (!loading && !loadFailed && afterToken != null && total > 0 && first + visible >= total - 5
+                    && emptyPagesInARow < MAX_EMPTY_PAGES) {
                     loadPage(false);
                 }
             }
@@ -1474,8 +1480,13 @@ public final class RAllActivity extends Activity {
                         // Every post on this page was filtered: fetch the next one instead of stalling.
                         statusView.setVisibility(View.GONE);
                         mainHandler.post(() -> { if (!loading) loadPage(false); });
-                    } else if (wholePageFiltered && posts.isEmpty()) {
-                        statusView.setText("Every post here matches your filters.");
+                    } else if (wholePageFiltered) {
+                        // Stop here: scrolling won't load more until the footer is tapped.
+                        if (posts.isEmpty()) statusView.setText("Every post here matches your filters.");
+                        if (afterToken != null) {
+                            footerView.setText("Your filters hid the last " + MAX_EMPTY_PAGES
+                                + " pages. Tap to keep looking.");
+                        }
                     }
                     if (reset) {
                         listView.setSelection(0);
