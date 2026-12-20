@@ -252,6 +252,34 @@ public final class MorpheSettingsBridge {
             "On: turning sound on or off in one video keeps it that way for every video, and updates the "
                 + "setting above. Off: it only changes the video you're watching",
             RAllFeedHelper.isVideoSoundStickyEnabled(), RAllFeedHelper::setVideoSoundStickyEnabled);
+        ListPreference theme = new ListPreference(ctx);
+        theme.setKey("redditpatch_rall_theme");
+        theme.setPersistent(false);
+        theme.setTitle("r/all theme");
+        theme.setDialogTitle("r/all theme");
+        RAllTheme.Mode[] modes = RAllTheme.Mode.values();
+        String[] modeLabels = new String[modes.length];
+        String[] modeKeys = new String[modes.length];
+        for (int i = 0; i < modes.length; i++) {
+            modeLabels[i] = modes[i].label;
+            modeKeys[i] = modes[i].key;
+        }
+        theme.setEntries(modeLabels);
+        theme.setEntryValues(modeKeys);
+        rall.addPreference(theme);
+        theme.setValue(RAllFeedHelper.getRAllThemeMode().key);
+        theme.setSummary(RAllFeedHelper.getRAllThemeMode().label);
+        theme.setOnPreferenceChangeListener((p, value) -> {
+            RAllTheme.Mode mode = RAllTheme.Mode.fromKey(String.valueOf(value));
+            RAllFeedHelper.setRAllThemeMode(mode);
+            p.setSummary(mode.label);
+            return true;
+        });
+        if (RAllTheme.MorpheTheme.isAvailable()) {
+            sw(ctx, rall, "rall_use_morphe_theme", "Use Morphe's theme colors in r/all",
+                "Use the background, secondary and accent colors picked in Morphe's Theme settings",
+                RAllFeedHelper.isUseMorpheThemeEnabled(), RAllFeedHelper::setUseMorpheThemeEnabled);
+        }
         sw(ctx, rall, "rall_forward_bar", "\"Forward to r/all\" bar",
             "After leaving r/all, offer a bar on Reddit's home screen to jump back",
             RAllFeedHelper.isForwardBarEnabled(), RAllFeedHelper::setForwardBarEnabled);
@@ -416,6 +444,12 @@ public final class MorpheSettingsBridge {
         setChecked(page, "rall_subreddit_filter", RAllFeedHelper.isSubredditFilterEnabled());
         setChecked(page, "main_feed_subreddit_filter", RAllFeedHelper.isMainFeedSubredditFilterEnabled());
         setChecked(page, "rall_dim_read", RAllFeedHelper.isDimReadEnabled());
+        setChecked(page, "rall_use_morphe_theme", RAllFeedHelper.isUseMorpheThemeEnabled());
+        Preference theme = page.findPreference("redditpatch_rall_theme");
+        if (theme instanceof ListPreference) {
+            ((ListPreference) theme).setValue(RAllFeedHelper.getRAllThemeMode().key);
+            theme.setSummary(RAllFeedHelper.getRAllThemeMode().label);
+        }
         setChecked(page, "rall_hide_read", RAllFeedHelper.isHideReadEnabled());
         setChecked(page, "rall_comment_nav", RAllFeedHelper.isCommentNavEnabled());
         Preference filterList = page.findPreference("redditpatch_rall_subreddit_filter_list");

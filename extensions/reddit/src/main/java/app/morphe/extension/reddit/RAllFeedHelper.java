@@ -71,6 +71,8 @@ public final class RAllFeedHelper {
     static final String KEY_KEYWORD_FILTER_ENABLED = "rall_keyword_filter_enabled";
     static final String KEY_KEYWORD_FILTER_LIST = "rall_keyword_filter_list";
     static final String KEY_USE_MORPHE_FILTERS = "rall_use_morphe_filters";
+    static final String KEY_RALL_THEME = "rall_theme";
+    static final String KEY_USE_MORPHE_THEME = "rall_use_morphe_theme";
     static final String KEY_DIM_READ = "rall_dim_read_posts";
     static final String KEY_HIDE_READ = "rall_hide_read_posts";
     static final String KEY_READ_IDS = "rall_read_post_ids";
@@ -137,6 +139,7 @@ public final class RAllFeedHelper {
                     if (!(activity instanceof RAllActivity)) {
                         currentActivityRef = new WeakReference<>(activity);
                         if (MAIN_ACTIVITY.equals(activity.getClass().getName())) {
+                            RAllTheme.recordRedditTheme(activity);
                             maybeReopenAfterSessionSwitch();
                             updateForwardBar(activity);
                         }
@@ -322,6 +325,20 @@ public final class RAllFeedHelper {
         RAllPostFilter f = new RAllPostFilter(subs, kw, mk, ms, mf, read);
         return f.isEmpty() ? null : f;
     }
+    /** Theme of the r/all screens: follow Reddit (default), light, dark or pitch black. */
+    public static RAllTheme.Mode getRAllThemeMode() {
+        SharedPreferences sp = navPrefs();
+        return RAllTheme.Mode.fromKey(sp == null ? null : sp.getString(KEY_RALL_THEME, RAllTheme.Mode.FOLLOW.key));
+    }
+
+    public static void setRAllThemeMode(RAllTheme.Mode mode) {
+        SharedPreferences sp = navPrefs();
+        if (sp != null) sp.edit().putString(KEY_RALL_THEME, mode.key).apply();
+    }
+
+    /** Use MorpheApp's Theme colors in r/all when the user set them there. */
+    public static boolean isUseMorpheThemeEnabled() { return flag(KEY_USE_MORPHE_THEME, true); }
+    public static void setUseMorpheThemeEnabled(boolean v) { setFlag(KEY_USE_MORPHE_THEME, v); }
 
     /** Dim the titles of posts already opened in r/all. */
     public static boolean isDimReadEnabled() { return flag(KEY_DIM_READ, true); }

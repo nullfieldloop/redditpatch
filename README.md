@@ -52,6 +52,9 @@ in **Morphe Manager v2.11.0+** and the **`morphe-desktop` CLI** (v2.7.0+), and a
   Reddit's separate audio track.
 - Posts you've opened, including by tapping their image, GIF or video (**Mark read when opening media**), are
   dimmed (or hidden, if you choose), and a floating button jumps between top-level comments.
+- Light, dark and pitch black themes (**r/all theme**). The default follows Reddit's theme. With
+  `MorpheApp/morphe-patches` applied, r/all also uses the background, secondary and accent colors picked in Morphe's
+  Theme settings (**Use Morphe's theme colors in r/all**).
 - Optional: keep the Popular tab and add r/all as its own tab (experimental).
 - An r/all row at the top of Reddit's left sidebar (**r/all in sidebar**).
 

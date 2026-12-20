@@ -237,6 +237,20 @@ public class MorpheSettingsActivity extends Activity {
             distanceBtn.setText("Scroll distance before they hide: " + RAllFeedHelper.forwardHideScrollLabel(next));
         });
         root.addView(distanceBtn);
+        Button themeBtn = new Button(this);
+        themeBtn.setAllCaps(false);
+        themeBtn.setText("r/all theme: " + RAllFeedHelper.getRAllThemeMode().label);
+        themeBtn.setOnClickListener(v -> {
+            RAllTheme.Mode[] modes = RAllTheme.Mode.values();
+            RAllTheme.Mode next = modes[(RAllFeedHelper.getRAllThemeMode().ordinal() + 1) % modes.length];
+            RAllFeedHelper.setRAllThemeMode(next);
+            themeBtn.setText("r/all theme: " + next.label);
+        });
+        root.addView(themeBtn);
+        if (RAllTheme.MorpheTheme.isAvailable()) {
+            addSwitch(root, pad, "Use Morphe's theme colors in r/all", RAllFeedHelper.isUseMorpheThemeEnabled(),
+                RAllFeedHelper::setUseMorpheThemeEnabled);
+        }
 
         TextView logsHeader = new TextView(this);
         logsHeader.setText("Crash & Exception Logs");
