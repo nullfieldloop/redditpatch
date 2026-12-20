@@ -224,8 +224,8 @@ public final class MorpheSettingsBridge {
             "An r/all row at the top of Reddit's sidebar. Reopen the sidebar to apply",
             RAllFeedHelper.isSidebarRowEnabled(), RAllFeedHelper::setSidebarRowEnabled);
         sw(ctx, rall, "rall_sidebar_random", "r/random in the sidebar",
-            "An r/random row under r/all in Reddit's sidebar that opens a random subreddit. Reopen the sidebar "
-                + "to apply",
+            "An r/random row under r/all in Reddit's sidebar that opens a random subreddit, and an r/randnsfw "
+                + "row when Allow Random NSFW is on. Reopen the sidebar to apply",
             RAllFeedHelper.isSidebarRandomEnabled(), RAllFeedHelper::setSidebarRandomEnabled);
         ListPreference randomSource = new ListPreference(ctx);
         randomSource.setKey("redditpatch_rall_random_source");
@@ -245,7 +245,7 @@ public final class MorpheSettingsBridge {
             return true;
         });
         sw(ctx, rall, "rall_random_nsfw", "Allow Random NSFW",
-            "Show Random NSFW in r/all's Go to box and follow r/randnsfw links",
+            "Show Random NSFW in r/all's Go to box and the sidebar, and follow r/randnsfw links",
             RAllFeedHelper.isRandomNsfwEnabled(), RAllFeedHelper::setRandomNsfwEnabled);
         sw(ctx, rall, "rall_open_inside", "Open posts inside r/all",
             "Comments, videos, images and voting without leaving r/all",

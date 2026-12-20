@@ -23,9 +23,11 @@ public final class RAllSidebar {
     /** Distinct from the ids Reddit gives its own sidebar rows. */
     private static final long ROW_ID = 0x7261_6c6c_0001L;
     private static final long RANDOM_ROW_ID = 0x7261_6c6c_0002L;
+    private static final long RANDOM_NSFW_ROW_ID = 0x7261_6c6c_0003L;
 
     private static Object row;
     private static Object randomRow;
+    private static Object randomNsfwRow;
 
     /** Reddit's sidebar row class (GenericItemUiModel); the patch fills in its name for this Reddit build. */
     static String rowClass() {
@@ -60,6 +62,12 @@ public final class RAllSidebar {
         return randomRow;
     }
 
+    private static Object randomNsfwRow() throws Exception {
+        if (randomNsfwRow != null) return randomNsfwRow;
+        randomNsfwRow = createRow(RANDOM_NSFW_ROW_ID, "redditpatch_sidebar_randnsfw", null, "icon_nsfw");
+        return randomNsfwRow;
+    }
+
     /** A row with our title string (or Reddit's {@code fallbackTitle}) and Reddit's {@code icon}, or r/all's icon. */
     private static Object createRow(long id, String title, String fallbackTitle, String icon) throws Exception {
         Context ctx = RAllFeedHelper.appContext();
@@ -79,16 +87,19 @@ public final class RAllSidebar {
         return id;
     }
 
-    /** The drawer's new item list, with the r/all and r/random rows first when they are switched on. */
+    /** The drawer's new item list, with the r/all, r/random and r/randnsfw rows first when they are switched on. */
     public static List<?> addRow(List<?> items) {
         if (items == null) return null;
         List<?> result = items;
         try {
-            List<Object> rows = new ArrayList<>(2);
+            List<Object> rows = new ArrayList<>(3);
             Object r = RAllFeedHelper.isSidebarRowEnabled() ? row() : null;
             if (r != null && !items.contains(r)) rows.add(r);
             Object random = RAllFeedHelper.isSidebarRandomEnabled() ? randomRow() : null;
             if (random != null && !items.contains(random)) rows.add(random);
+            Object randomNsfw = RAllFeedHelper.isSidebarRandomEnabled() && RAllFeedHelper.isRandomNsfwEnabled()
+                ? randomNsfwRow() : null;
+            if (randomNsfw != null && !items.contains(randomNsfw)) rows.add(randomNsfw);
             if (!rows.isEmpty()) {
                 List<Object> withRows = new ArrayList<>(items.size() + rows.size());
                 withRows.addAll(rows);
@@ -115,7 +126,11 @@ public final class RAllSidebar {
                 return true;
             }
             if (tapped == randomRow) {
-                RAllFeedHelper.openRandomFromSidebar();
+                RAllFeedHelper.openRandomFromSidebar(false);
+                return true;
+            }
+            if (tapped == randomNsfwRow) {
+                RAllFeedHelper.openRandomFromSidebar(true);
                 return true;
             }
             return false;

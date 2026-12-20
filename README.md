@@ -63,7 +63,8 @@ in **Morphe Manager v2.11.0+** and the **`morphe-desktop` CLI** (v2.7.0+), and a
   box, an **r/random** row under r/all in the sidebar (**r/random in the sidebar**), or r/random links. The
   source is **Random subreddit source**: RedditRand (a third-party list of all subreddits; the request carries
   only whether NSFW is wanted) or Reddit's own subreddit search. Random NSFW is off until **Allow Random NSFW**
-  is on. Subreddits in your r/all filter are never picked.
+  is on; then the Go to box shows it and the sidebar gets an **r/randnsfw** row. Subreddits in your r/all
+  filter are never picked.
 
 ### Settings
 

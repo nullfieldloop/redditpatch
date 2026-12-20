@@ -361,7 +361,7 @@ public final class RAllFeedHelper {
     public static boolean isRandomNsfwEnabled() { return flag(KEY_RANDOM_NSFW, false); }
     public static void setRandomNsfwEnabled(boolean v) { setFlag(KEY_RANDOM_NSFW, v); }
 
-    /** An r/random row under the r/all row in Reddit's sidebar. */
+    /** An r/random row under the r/all row in Reddit's sidebar, and r/randnsfw when Random NSFW is allowed. */
     public static boolean isSidebarRandomEnabled() { return flag(KEY_SIDEBAR_RANDOM, true); }
     public static void setSidebarRandomEnabled(boolean v) { setFlag(KEY_SIDEBAR_RANDOM, v); }
 
@@ -659,16 +659,17 @@ public final class RAllFeedHelper {
         launchRAll(false, false);
     }
 
-    /** Opens r/all on a random subreddit, from the "r/random" row in Reddit's sidebar. */
-    static void openRandomFromSidebar() {
-        launchRAll(false, true);
+    /** Opens r/all on a random subreddit, from the "r/random" or "r/randnsfw" row in Reddit's sidebar. */
+    static void openRandomFromSidebar(boolean nsfw) {
+        launchRAll(false, nsfw ? RAllActivity.RANDOM_NSFW : RAllActivity.RANDOM_SAFE);
     }
 
     private static void launchRAll(boolean returning) {
-        launchRAll(returning, false);
+        launchRAll(returning, 0);
     }
 
-    private static void launchRAll(boolean returning, boolean random) {
+    /** @param random 0, {@link RAllActivity#RANDOM_SAFE} or {@link RAllActivity#RANDOM_NSFW}. */
+    private static void launchRAll(boolean returning, int random) {
         long now = System.currentTimeMillis();
         if (now - lastLaunchMs < 600L) return;
         lastLaunchMs = now;
@@ -682,7 +683,7 @@ public final class RAllFeedHelper {
                 intent = new Intent(activity, RAllActivity.class);
                 intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
                 intent.putExtra(RAllActivity.EXTRA_RETURNING, returning);
-                if (random) intent.putExtra(RAllActivity.EXTRA_RANDOM, true);
+                if (random != 0) intent.putExtra(RAllActivity.EXTRA_RANDOM, random);
                 activity.startActivity(intent);
                 activity.overridePendingTransition(0, 0);
                 return;
@@ -692,7 +693,7 @@ public final class RAllFeedHelper {
                 intent = new Intent(ctx, RAllActivity.class);
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
                 intent.putExtra(RAllActivity.EXTRA_RETURNING, returning);
-                if (random) intent.putExtra(RAllActivity.EXTRA_RANDOM, true);
+                if (random != 0) intent.putExtra(RAllActivity.EXTRA_RANDOM, random);
                 ctx.startActivity(intent);
             }
         } catch (Throwable t) {

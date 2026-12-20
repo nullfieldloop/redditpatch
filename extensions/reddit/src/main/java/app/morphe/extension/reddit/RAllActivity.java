@@ -105,6 +105,8 @@ public final class RAllActivity extends Activity {
     static final String EXTRA_RETURNING = "redditpatch_rall_returning";
     /** Set by the sidebar's r/random row: open a random subreddit once r/all is up. */
     static final String EXTRA_RANDOM = "redditpatch_rall_random";
+    static final int RANDOM_SAFE = 1;
+    static final int RANDOM_NSFW = 2;
     private static final long FEED_CACHE_TTL_MS = 30L * 60L * 1000L;
 
     /** Survives the Activity being destroyed while a post is open, so returning restores the feed and scroll. */
@@ -402,10 +404,11 @@ public final class RAllActivity extends Activity {
     }
 
     private void handleRandomExtra(Intent intent) {
-        if (intent == null || !intent.getBooleanExtra(EXTRA_RANDOM, false)) return;
+        int random = intent == null ? 0 : intent.getIntExtra(EXTRA_RANDOM, 0);
+        if (random == 0) return;
         intent.removeExtra(EXTRA_RANDOM);
         while (!overlays.isEmpty()) popOverlay(true);
-        openRandom(false);
+        openRandom(random == RANDOM_NSFW);
     }
 
     private boolean restoreFromCache() {
