@@ -135,6 +135,7 @@ val quickIncognitoTogglePatch = patch(
         "Incognito turns on and off in one tap, including from the bottom bar's Incognito button.",
     default = true,
 ) {
+    category("Anonymous browsing")
     compatibleWith(AppCompatibility.Reddit)
     dependsOn(redditExtensionPatch)
 

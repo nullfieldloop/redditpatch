@@ -6,7 +6,7 @@
       "name": "Change app name",
       "description": "Renames the app, and can change the package name so it installs alongside the official Reddit app.",
       "default": false,
-      "category": null,
+      "category": "App",
       "compatiblePackages": [
         {
           "packageName": "com.reddit.frontpage",
@@ -72,7 +72,7 @@
       "name": "Compact feed density",
       "description": "Makes Classic (compact) the default feed view on new installs. Reddit's own view switcher still works, and the view you pick is kept in Incognito and when logged out. The default can be switched back to Card in redditpatch settings.",
       "default": true,
-      "category": null,
+      "category": "Feed",
       "compatiblePackages": [
         {
           "packageName": "com.reddit.frontpage",
@@ -126,7 +126,7 @@
       "name": "Disable ad telemetry",
       "description": "Stops ad analytics events and ad tracking pixels, and turns off Incognito analytics. Off by default because MorpheApp/morphe-patches has its own version.",
       "default": false,
-      "category": null,
+      "category": "Privacy and ads",
       "compatiblePackages": [
         {
           "packageName": "com.reddit.frontpage",
@@ -167,7 +167,7 @@
       "name": "Disable auto-refresh and back-to-exit refresh",
       "description": "Stops the Home feed refreshing by itself when you return to the app, and makes Back exit normally instead of scrolling to the top and refreshing first. Off by default because MorpheApp/morphe-patches has its own version.",
       "default": false,
-      "category": null,
+      "category": "Feed",
       "compatiblePackages": [
         {
           "packageName": "com.reddit.frontpage",
@@ -208,7 +208,7 @@
       "name": "Disable video autoplay",
       "description": "Stops videos and GIF previews playing by themselves in feeds and on post pages. Can be switched off in redditpatch settings.",
       "default": true,
-      "category": null,
+      "category": "Feed",
       "compatiblePackages": [
         {
           "packageName": "com.reddit.frontpage",
@@ -249,7 +249,7 @@
       "name": "Filter subreddits in Home and Popular",
       "description": "Hides posts from the subreddits on your filter list (the same list r/all uses) in Reddit's own feeds. A feed where every post is from one subreddit is left alone, so you can still open a filtered subreddit. Can be switched off in redditpatch settings.",
       "default": true,
-      "category": null,
+      "category": "Feed",
       "compatiblePackages": [
         {
           "packageName": "com.reddit.frontpage",
@@ -290,7 +290,7 @@
       "name": "Hide UI clutter",
       "description": "Removes the Games on Reddit and Recently Visited sections from the community drawer. Can be switched off in redditpatch settings.",
       "default": true,
-      "category": null,
+      "category": "Layout",
       "compatiblePackages": [
         {
           "packageName": "com.reddit.frontpage",
@@ -331,7 +331,7 @@
       "name": "Hide ads",
       "description": "Hides promoted posts in feeds and ads between comments. Off by default because MorpheApp/morphe-patches has its own version.",
       "default": false,
-      "category": null,
+      "category": "Privacy and ads",
       "compatiblePackages": [
         {
           "packageName": "com.reddit.frontpage",
@@ -372,7 +372,7 @@
       "name": "Hide navigation clutter",
       "description": "Hides the Games tab and Reddit Answers, and adds RIF-style Refresh and Incognito buttons to the bottom bar (the buttons can be switched off in redditpatch settings).",
       "default": true,
-      "category": null,
+      "category": "Layout",
       "compatiblePackages": [
         {
           "packageName": "com.reddit.frontpage",
@@ -413,7 +413,7 @@
       "name": "Log exceptions",
       "description": "Saves crashes and errors on the device so you can read them in redditpatch settings.",
       "default": true,
-      "category": null,
+      "category": "App",
       "compatiblePackages": [
         {
           "packageName": "com.reddit.frontpage",
@@ -454,7 +454,7 @@
       "name": "Morphe settings",
       "description": "Adds a redditpatch page with its switches and a crash log viewer: inside Morphe's settings when MorpheApp/morphe-patches is applied, otherwise as its own screen. With MorpheApp/morphe-patches it also turns on Morphe's Home feed tabs on first launch and adds an Apply recommended Morphe settings button.",
       "default": true,
-      "category": null,
+      "category": "App",
       "compatiblePackages": [
         {
           "packageName": "com.reddit.frontpage",
@@ -495,7 +495,7 @@
       "name": "Persistent anonymous browsing",
       "description": "Keeps Anonymous (Incognito) browsing on until you turn it off: no 30-minute inactivity timeout, no exit when the app is swiped away or restarted, and no exit when opening links.",
       "default": true,
-      "category": null,
+      "category": "Anonymous browsing",
       "compatiblePackages": [
         {
           "packageName": "com.reddit.frontpage",
@@ -536,7 +536,7 @@
       "name": "Quick anonymous toggle",
       "description": "Skips Reddit's Anonymous (Incognito) intro, confirmation and \"You're incognito\" screens, so Incognito turns on and off in one tap, including from the bottom bar's Incognito button.",
       "default": true,
-      "category": null,
+      "category": "Anonymous browsing",
       "compatiblePackages": [
         {
           "packageName": "com.reddit.frontpage",
@@ -646,7 +646,7 @@
       "name": "Sanitize share links",
       "description": "Shares the full post link with tracking parameters removed, instead of a reddit.com/.../s/ short link. Can be switched off in redditpatch settings. Off by default because MorpheApp/morphe-patches has its own version.",
       "default": false,
-      "category": null,
+      "category": "Privacy and ads",
       "compatiblePackages": [
         {
           "packageName": "com.reddit.frontpage",

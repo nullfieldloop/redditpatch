@@ -165,6 +165,7 @@ val hideNavigationButtonsPatch = patch(
         "bottom bar (the buttons can be switched off in redditpatch settings).",
     default = true,
 ) {
+    category("Layout")
     compatibleWith(AppCompatibility.Reddit)
     dependsOn(redditExtensionPatch)
 
