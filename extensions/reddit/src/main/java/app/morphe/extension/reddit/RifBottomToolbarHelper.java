@@ -224,6 +224,7 @@ public final class RifBottomToolbarHelper {
             Object tabEnum = hl6Tab.getClass().getField("a").get(hl6Tab);
             if (tabEnum == null) return false;
             String name = tabEnum.toString();
+            RAllFeedHelper.onBottomTabClicked(name);
             if ("Answers".equals(name)) {
                 if (refreshCurrentFeed()) return true;
                 Activity activity = mainActivityRef.get();
