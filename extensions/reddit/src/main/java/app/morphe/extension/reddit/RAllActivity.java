@@ -609,6 +609,8 @@ public final class RAllActivity extends Activity {
         title.setTextColor(RAllUi.TEXT);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tLp.leftMargin = dp(8);
@@ -1482,7 +1484,7 @@ public final class RAllActivity extends Activity {
             afterToken = null;
             statusView.setVisibility(View.GONE);
             if (posts.isEmpty()) {
-                statusView.setText("Loading r/all…");
+                statusView.setText("Loading " + RAllFormat.pathTitle(currentPath) + "…");
                 statusView.setVisibility(View.VISIBLE);
             }
         }
@@ -1523,6 +1525,7 @@ public final class RAllActivity extends Activity {
                     // A page with no posts at all ends the listing, even if Reddit sent an "after" token (it does
                     // for an unknown subreddit, which it answers with subreddit search results).
                     afterToken = fetched == 0 ? null : result.after;
+                    if (reset) rememberIfPendingRecent(path, fetched > 0);
                     adapter.notifyDataSetChanged();
                     statusView.setVisibility(posts.isEmpty() ? View.VISIBLE : View.GONE);
                     if (posts.isEmpty()) statusView.setText(fetched == 0 && path.startsWith("/r/")
@@ -1568,6 +1571,7 @@ public final class RAllActivity extends Activity {
                         return;
                     }
                     loadFailed = true;
+                    if (reset) rememberIfPendingRecent(path, false);
                     if (posts.isEmpty()) {
                         String missing = missingSubredditMessage(path, e);
                         statusView.setText(missing != null ? missing : "Failed to load r/all: " + e.getMessage());
@@ -2418,7 +2422,9 @@ public final class RAllActivity extends Activity {
         input.setSingleLine(true);
         input.setHint("Subreddit, a+b, u/name or link");
         input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
+        // A URI field gets no autocorrect or suggestions on common keyboards.
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+            | android.text.InputType.TYPE_TEXT_VARIATION_URI
             | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         int pad = dp(20);
         LinearLayout box = new LinearLayout(this);
@@ -2499,6 +2505,11 @@ public final class RAllActivity extends Activity {
         dialog[0].setOnShowListener(d -> dialog[0].getButton(AlertDialog.BUTTON_POSITIVE)
             .setOnClickListener(v -> submit.run()));
         dialog[0].show();
+        if (dialog[0].getWindow() != null) {
+            // Resize with the keyboard so Go and Cancel stay visible above it; the list scrolls instead.
+            dialog[0].getWindow().setSoftInputMode(
+                android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
     }
 
     private TextView goToChip(String label, Runnable action) {
@@ -2524,9 +2535,18 @@ public final class RAllActivity extends Activity {
             openRandom(RAllGoTo.RANDOM_NSFW.equals(path));
             return;
         }
-        RAllFeedHelper.setRecentPaths(RAllGoTo.withRecent(RAllFeedHelper.getRecentPaths(), path));
+        pendingRecentPath = path;
         while (!overlays.isEmpty()) popOverlay(true);
         navigateTo(path);
+    }
+
+    /** A place opened from the Go to box; it joins the recent list once its first page has posts. */
+    private String pendingRecentPath;
+
+    private void rememberIfPendingRecent(String path, boolean hasPosts) {
+        if (pendingRecentPath == null || !pendingRecentPath.equalsIgnoreCase(path)) return;
+        pendingRecentPath = null;
+        if (hasPosts) RAllFeedHelper.setRecentPaths(RAllGoTo.withRecent(RAllFeedHelper.getRecentPaths(), path));
     }
 
     /** Bumped on each Random request so only the newest one navigates. */
