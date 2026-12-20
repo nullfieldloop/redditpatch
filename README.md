@@ -68,8 +68,8 @@ switch and the **Apply recommended Morphe settings** button (see below).
    `Hide ads`, `Sanitize sharing links`, `Disable home feed auto-refresh`, …).
 2. Add **`https://github.com/nullfieldloop/redditpatch`** as an additional patch source in
    **Morphe Manager → Patch sources**.
-3. Patch `com.reddit.frontpage` `2026.49.0`, `2026.50.0` or `2026.51.0` (`.apkm`). redditpatch's patches are
-   enabled by default.
+3. Patch `com.reddit.frontpage` `2026.49.0`, `2026.50.0` or `2026.51.0` (`.apkm`). Manager recommends `2026.50.0`.
+   redditpatch's patches are enabled by default.
 
 #### Recommended setup with Morphe Patches
 
@@ -107,7 +107,8 @@ change; see [Building & verifying](#building--verifying).
 > Morphe Patches 2.6.0 lists 2026.49.0 and 2026.50.0 as experimental, so turn on experimental versions for that
 > source.
 >
-> Morphe Patches 2.6.0 doesn't support 2026.51.0 yet. redditpatch's patches all apply there, but seven of Morphe's
+> Morphe Patches 2.6.0 doesn't support 2026.51.0 yet, so redditpatch marks it experimental and Manager only offers it
+> with experimental versions turned on for the redditpatch source. redditpatch's patches all apply there, but seven of Morphe's
 > fail: Comment emoji reply, Copy text, Fix NSFW warnings and unintended reveals, Hide post buttons, Post quick
 > buttons, Show flairs in home feed and Tablet grid feed. Turn those off to patch 2026.51.0, or use 2026.50.0 until
 > Morphe Patches supports it.

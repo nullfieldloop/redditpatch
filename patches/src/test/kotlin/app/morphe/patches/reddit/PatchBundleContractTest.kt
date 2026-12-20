@@ -63,6 +63,11 @@ class PatchBundleContractTest {
                 )
             }
             for (target in compat.targets) {
+                assertEquals(
+                    target.version == "2026.51.0",
+                    target.isExperimental,
+                    "Patch '${patch.name}' must mark only 2026.51.0 experimental, so Manager recommends 2026.50.0",
+                )
                 // Every build of each version is supported; a pinned build code would also break Morphe's
                 // "Help me find it" download lookup.
                 assertEquals(null, target.versionCodes, "Patch '${patch.name}' must not pin a Reddit build code")
