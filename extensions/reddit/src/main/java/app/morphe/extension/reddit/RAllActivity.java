@@ -103,6 +103,8 @@ import java.util.regex.Pattern;
  */
 public final class RAllActivity extends Activity {
     static final String EXTRA_RETURNING = "redditpatch_rall_returning";
+    /** Set by the sidebar's r/random row: open a random subreddit once r/all is up. */
+    static final String EXTRA_RANDOM = "redditpatch_rall_random";
     private static final long FEED_CACHE_TTL_MS = 30L * 60L * 1000L;
 
     /** Survives the Activity being destroyed while a post is open, so returning restores the feed and scroll. */
@@ -389,6 +391,21 @@ public final class RAllActivity extends Activity {
         account = resolveAccount();
         updateAccountUi();
         if (!restoreFromCache()) loadPage(true);
+        if (savedInstanceState == null) handleRandomExtra(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleRandomExtra(intent);
+    }
+
+    private void handleRandomExtra(Intent intent) {
+        if (intent == null || !intent.getBooleanExtra(EXTRA_RANDOM, false)) return;
+        intent.removeExtra(EXTRA_RANDOM);
+        while (!overlays.isEmpty()) popOverlay(true);
+        openRandom(false);
     }
 
     private boolean restoreFromCache() {
@@ -572,6 +589,10 @@ public final class RAllActivity extends Activity {
         titleCol.setGravity(Gravity.CENTER_VERTICAL);
         titleCol.setPadding(dp(4), 0, dp(4), 0);
         titleCol.setOnClickListener(v -> scrollToTopRememberingPosition());
+        titleCol.setOnLongClickListener(v -> {
+            showGoToDialog();
+            return true;
+        });
 
         LinearLayout titleRow = new LinearLayout(this);
         titleRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -778,8 +799,12 @@ public final class RAllActivity extends Activity {
         m.add(0, 6, 5, "Bring back Popular (r/all as own tab)").setCheckable(true)
             .setChecked(RAllFeedHelper.isSeparateTabEnabled());
         m.add(0, 7, 6, "All redditpatch settings…");
+        m.add(0, 8, -1, "Go to subreddit…");
         menu.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
+                case 8:
+                    showGoToDialog();
+                    return true;
                 case 1: {
                     boolean enable = !RAllFeedHelper.isReturnToRAllEnabled();
                     RAllFeedHelper.setReturnToRAllEnabled(enable);
@@ -1498,7 +1523,9 @@ public final class RAllActivity extends Activity {
                     afterToken = result.after;
                     adapter.notifyDataSetChanged();
                     statusView.setVisibility(posts.isEmpty() ? View.VISIBLE : View.GONE);
-                    if (posts.isEmpty()) statusView.setText("No posts returned.");
+                    if (posts.isEmpty()) statusView.setText(fetched == 0 && reset && path.startsWith("/r/")
+                        ? RAllFormat.pathTitle(path) + " has no posts, or doesn't exist."
+                        : "No posts returned.");
                     footerView.setText(afterToken != null ? "Loading…" : "You've reached the end");
                     emptyPagesInARow = wholePageFiltered ? (reset ? 0 : emptyPagesInARow) + 1 : 0;
                     if (wholePageFiltered && afterToken != null && emptyPagesInARow < MAX_EMPTY_PAGES) {
@@ -1540,7 +1567,8 @@ public final class RAllActivity extends Activity {
                     }
                     loadFailed = true;
                     if (posts.isEmpty()) {
-                        statusView.setText("Failed to load r/all: " + e.getMessage());
+                        String missing = missingSubredditMessage(path, e);
+                        statusView.setText(missing != null ? missing : "Failed to load r/all: " + e.getMessage());
                         statusView.setVisibility(View.VISIBLE);
                     }
                     footerView.setText("Couldn't load posts. Tap to retry.");
@@ -1646,6 +1674,9 @@ public final class RAllActivity extends Activity {
                     JSONObject child = children.optJSONObject(i);
                     JSONObject post = child == null ? null : child.optJSONObject("data");
                     if (post == null) continue;
+                    // Reddit answers an unknown subreddit with subreddit search results (t5); keep posts only.
+                    String kind = child.optString("kind", "t3");
+                    if (!"t3".equals(kind)) continue;
                     items.add(parsePost(post));
                 }
             }
@@ -1838,7 +1869,7 @@ public final class RAllActivity extends Activity {
             int code = conn.getResponseCode();
             String body = readStream(code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream());
             if (code < 200 || code >= 300) {
-                throw new IllegalStateException("oauth HTTP " + code);
+                throw new HttpStatusException(code);
             }
             return body;
         } finally {
@@ -2358,6 +2389,188 @@ public final class RAllActivity extends Activity {
     private void updateTitle() {
         if (titleView != null) titleView.setText(RAllFormat.pathTitle(currentPath));
     }
+
+    // region Go to and Random
+
+    /** A non-2xx answer from oauth.reddit.com. The message stays "oauth HTTP <code>" as before. */
+    static final class HttpStatusException extends IllegalStateException {
+        final int code;
+
+        HttpStatusException(int code) {
+            super("oauth HTTP " + code);
+            this.code = code;
+        }
+    }
+
+    /** A readable message when a subreddit listing failed because the subreddit is missing, private or banned. */
+    private static String missingSubredditMessage(String path, Throwable e) {
+        if (!(e instanceof HttpStatusException) || path == null || !path.startsWith("/r/")) return null;
+        int code = ((HttpStatusException) e).code;
+        if (code != 403 && code != 404) return null;
+        return RAllFormat.pathTitle(path) + " doesn't exist, is private or is banned.";
+    }
+
+    /** The "Go to" box: a name, a list joined by +, a user or a link, plus Random and recent places. */
+    private void showGoToDialog() {
+        final android.widget.EditText input = new android.widget.EditText(this);
+        input.setSingleLine(true);
+        input.setHint("Subreddit, a+b, u/name or link");
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+            | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        int pad = dp(20);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(pad, pad / 2, pad, 0);
+        box.addView(input);
+
+        final AlertDialog[] dialog = new AlertDialog[1];
+        LinearLayout randoms = new LinearLayout(this);
+        randoms.setOrientation(LinearLayout.HORIZONTAL);
+        randoms.addView(goToChip("Random", () -> {
+            dialog[0].dismiss();
+            openRandom(false);
+        }));
+        if (RAllFeedHelper.isRandomNsfwEnabled()) {
+            randoms.addView(goToChip("Random NSFW", () -> {
+                dialog[0].dismiss();
+                openRandom(true);
+            }));
+        }
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowLp.topMargin = dp(12);
+        box.addView(randoms, rowLp);
+
+        List<String> recent = RAllFeedHelper.getRecentPaths();
+        if (!recent.isEmpty()) {
+            TextView label = new TextView(this);
+            label.setText("Recent");
+            label.setTextColor(RAllUi.TEXT_2);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            labelLp.topMargin = dp(14);
+            box.addView(label, labelLp);
+            for (String path : recent) {
+                TextView row = new TextView(this);
+                row.setText(RAllFormat.pathTitle(path));
+                row.setTextColor(RAllUi.TEXT);
+                row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                row.setPadding(0, dp(10), 0, dp(10));
+                row.setOnClickListener(v -> {
+                    dialog[0].dismiss();
+                    goTo(path);
+                });
+                row.setOnLongClickListener(v -> {
+                    List<String> left = new ArrayList<>(RAllFeedHelper.getRecentPaths());
+                    left.removeIf(p -> p.equalsIgnoreCase(path));
+                    RAllFeedHelper.setRecentPaths(left);
+                    row.setVisibility(View.GONE);
+                    return true;
+                });
+                box.addView(row);
+            }
+        }
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(box);
+
+        dialog[0] = new AlertDialog.Builder(this, RAllUi.dialogTheme())
+            .setTitle("Go to")
+            .setView(scroll)
+            .setPositiveButton("Go", null)
+            .setNegativeButton("Cancel", null)
+            .create();
+        Runnable submit = () -> {
+            String path = RAllGoTo.parse(input.getText().toString());
+            if (path == null) {
+                input.setError("Not a subreddit name");
+                return;
+            }
+            dialog[0].dismiss();
+            goTo(path);
+        };
+        input.setOnEditorActionListener((v, actionId, event) -> {
+            submit.run();
+            return true;
+        });
+        dialog[0].setOnShowListener(d -> dialog[0].getButton(AlertDialog.BUTTON_POSITIVE)
+            .setOnClickListener(v -> submit.run()));
+        dialog[0].show();
+    }
+
+    private TextView goToChip(String label, Runnable action) {
+        TextView chip = new TextView(this);
+        chip.setText(label);
+        chip.setTextColor(RAllUi.TEXT);
+        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        chip.setTypeface(Typeface.DEFAULT_BOLD);
+        chip.setGravity(Gravity.CENTER);
+        chip.setPadding(dp(14), dp(8), dp(14), dp(8));
+        chip.setBackground(pill(RAllUi.PILL));
+        chip.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(8);
+        chip.setLayoutParams(lp);
+        return chip;
+    }
+
+    /** Opens a path from the Go to box inside r/all and remembers it. */
+    private void goTo(String path) {
+        if (RAllGoTo.isRandom(path)) {
+            openRandom(RAllGoTo.RANDOM_NSFW.equals(path));
+            return;
+        }
+        RAllFeedHelper.setRecentPaths(RAllGoTo.withRecent(RAllFeedHelper.getRecentPaths(), path));
+        while (!overlays.isEmpty()) popOverlay(true);
+        navigateTo(path);
+    }
+
+    /** Bumped on each Random request so only the newest one navigates. */
+    private int randomGeneration;
+
+    /** Looks up a random subreddit in the background and opens it inside r/all. */
+    private void openRandom(boolean nsfw) {
+        if (nsfw && !RAllFeedHelper.isRandomNsfwEnabled()) {
+            Toast.makeText(this, "Random NSFW is off. Turn on \"Allow Random NSFW\" in redditpatch settings.",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+        final int generation = ++randomGeneration;
+        final String acct = feedAccount();
+        final String source = RAllFeedHelper.getRandomSource();
+        final SubredditFilter filter = RAllFeedHelper.isSubredditFilterEnabled()
+            ? RAllFeedHelper.getSubredditFilter() : null;
+        progressBar.setVisibility(View.VISIBLE);
+        Toast.makeText(this, "Finding a random subreddit…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String name = null;
+            String error = null;
+            try {
+                String token = getValidAccessToken(acct);
+                name = RAllRandom.pick(nsfw, source, token, userAgent(), filter == null ? null : filter::matches);
+            } catch (Throwable t) {
+                CrashLogHelper.logException("RAllActivity", t);
+                error = t.getMessage();
+            }
+            final String picked = name;
+            final String failure = error;
+            mainHandler.post(() -> {
+                if (generation != randomGeneration || isFinishing()) return;
+                if (!loading) progressBar.setVisibility(View.INVISIBLE);
+                if (picked == null) {
+                    Toast.makeText(this, failure != null ? failure : "Couldn't find a random subreddit",
+                        Toast.LENGTH_LONG).show();
+                    return;
+                }
+                while (!overlays.isEmpty()) popOverlay(true);
+                navigateTo("/r/" + picked);
+            });
+        }, "rall-random").start();
+    }
+
+    // endregion
 
     private void scrollToTopRememberingPosition() {
         if (listView == null) return;
@@ -3654,6 +3867,12 @@ public final class RAllActivity extends Activity {
     }
 
     private void openSubredditByName(String name) {
+        String path = RAllGoTo.parse(name);
+        if (RAllGoTo.isRandom(path)) {
+            while (!overlays.isEmpty()) popOverlay(true);
+            openRandom(RAllGoTo.RANDOM_NSFW.equals(path));
+            return;
+        }
         PostItem p = new PostItem();
         p.subreddit = name;
         openSubreddit(p);

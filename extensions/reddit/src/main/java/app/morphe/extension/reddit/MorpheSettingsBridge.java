@@ -223,6 +223,30 @@ public final class MorpheSettingsBridge {
         sw(ctx, rall, "rall_sidebar_row", "r/all in the sidebar",
             "An r/all row at the top of Reddit's sidebar. Reopen the sidebar to apply",
             RAllFeedHelper.isSidebarRowEnabled(), RAllFeedHelper::setSidebarRowEnabled);
+        sw(ctx, rall, "rall_sidebar_random", "r/random in the sidebar",
+            "An r/random row under r/all in Reddit's sidebar that opens a random subreddit. Reopen the sidebar "
+                + "to apply",
+            RAllFeedHelper.isSidebarRandomEnabled(), RAllFeedHelper::setSidebarRandomEnabled);
+        ListPreference randomSource = new ListPreference(ctx);
+        randomSource.setKey("redditpatch_rall_random_source");
+        randomSource.setPersistent(false);
+        randomSource.setTitle("Random subreddit source");
+        randomSource.setDialogTitle("Random subreddit source");
+        String[] sourceLabels = {RANDOM_SOURCE_REDDIT_RAND, RANDOM_SOURCE_REDDIT_SEARCH};
+        String[] sourceKeys = {RAllRandom.SOURCE_REDDIT_RAND, RAllRandom.SOURCE_REDDIT_SEARCH};
+        randomSource.setEntries(sourceLabels);
+        randomSource.setEntryValues(sourceKeys);
+        rall.addPreference(randomSource);
+        randomSource.setValue(RAllFeedHelper.getRandomSource());
+        randomSource.setSummary(randomSourceLabel(RAllFeedHelper.getRandomSource()));
+        randomSource.setOnPreferenceChangeListener((p, value) -> {
+            RAllFeedHelper.setRandomSource(String.valueOf(value));
+            p.setSummary(randomSourceLabel(RAllFeedHelper.getRandomSource()));
+            return true;
+        });
+        sw(ctx, rall, "rall_random_nsfw", "Allow Random NSFW",
+            "Show Random NSFW in r/all's Go to box and follow r/randnsfw links",
+            RAllFeedHelper.isRandomNsfwEnabled(), RAllFeedHelper::setRandomNsfwEnabled);
         sw(ctx, rall, "rall_open_inside", "Open posts inside r/all",
             "Comments, videos, images and voting without leaving r/all",
             RAllFeedHelper.isOpenPostsInsideEnabled(), RAllFeedHelper::setOpenPostsInsideEnabled);
@@ -425,11 +449,20 @@ public final class MorpheSettingsBridge {
         });
     }
 
+    static final String RANDOM_SOURCE_REDDIT_RAND = "RedditRand (third-party list of all subreddits)";
+    static final String RANDOM_SOURCE_REDDIT_SEARCH = "Reddit search (smaller subreddits, Reddit only)";
+
+    static String randomSourceLabel(String source) {
+        return RAllRandom.SOURCE_REDDIT_SEARCH.equals(source) ? RANDOM_SOURCE_REDDIT_SEARCH : RANDOM_SOURCE_REDDIT_RAND;
+    }
+
     /** Re-reads values that may have been changed elsewhere (e.g. from the r/all ⋮ menu). */
     private static void refreshPage(PreferenceScreen page) {
         setChecked(page, "morphe_home_feed_tabs", MorpheDefaults.isHomeFeedTabsEnabled(RAllFeedHelper.appContext()));
         setChecked(page, "rall_separate_tab", RAllFeedHelper.isSeparateTabEnabled());
         setChecked(page, "rall_sidebar_row", RAllFeedHelper.isSidebarRowEnabled());
+        setChecked(page, "rall_sidebar_random", RAllFeedHelper.isSidebarRandomEnabled());
+        setChecked(page, "rall_random_nsfw", RAllFeedHelper.isRandomNsfwEnabled());
         setChecked(page, "rall_open_inside", RAllFeedHelper.isOpenPostsInsideEnabled());
         setChecked(page, "rall_return", RAllFeedHelper.isReturnToRAllEnabled());
         setChecked(page, "rall_profiles_inside", RAllFeedHelper.isProfilesInsideEnabled());

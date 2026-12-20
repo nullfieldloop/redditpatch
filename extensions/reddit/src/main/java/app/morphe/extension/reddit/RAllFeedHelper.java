@@ -32,6 +32,7 @@ import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
+import java.util.List;
 
 /**
  * Helper for surfacing and routing to true r/all in Reddit's Home feed pager tab bar.
@@ -73,6 +74,10 @@ public final class RAllFeedHelper {
     static final String KEY_USE_MORPHE_FILTERS = "rall_use_morphe_filters";
     static final String KEY_RALL_THEME = "rall_theme";
     static final String KEY_USE_MORPHE_THEME = "rall_use_morphe_theme";
+    static final String KEY_RANDOM_SOURCE = "rall_random_source";
+    static final String KEY_RANDOM_NSFW = "rall_random_nsfw";
+    static final String KEY_SIDEBAR_RANDOM = "rall_sidebar_random";
+    static final String KEY_RECENT_PATHS = "rall_recent_paths";
     static final String KEY_DIM_READ = "rall_dim_read_posts";
     static final String KEY_HIDE_READ = "rall_hide_read_posts";
     static final String KEY_READ_IDS = "rall_read_post_ids";
@@ -339,6 +344,37 @@ public final class RAllFeedHelper {
     /** Use MorpheApp's Theme colors in r/all when the user set them there. */
     public static boolean isUseMorpheThemeEnabled() { return flag(KEY_USE_MORPHE_THEME, true); }
     public static void setUseMorpheThemeEnabled(boolean v) { setFlag(KEY_USE_MORPHE_THEME, v); }
+
+    /** Where Random looks: {@link RAllRandom#SOURCE_REDDIT_RAND} or {@link RAllRandom#SOURCE_REDDIT_SEARCH}. */
+    public static String getRandomSource() {
+        SharedPreferences sp = navPrefs();
+        String v = sp == null ? null : sp.getString(KEY_RANDOM_SOURCE, RAllRandom.DEFAULT_SOURCE);
+        return RAllRandom.SOURCE_REDDIT_SEARCH.equals(v) ? v : RAllRandom.SOURCE_REDDIT_RAND;
+    }
+
+    public static void setRandomSource(String source) {
+        SharedPreferences sp = navPrefs();
+        if (sp != null) sp.edit().putString(KEY_RANDOM_SOURCE, source).apply();
+    }
+
+    /** Offer Random NSFW in r/all, and follow r/randnsfw links. Off by default. */
+    public static boolean isRandomNsfwEnabled() { return flag(KEY_RANDOM_NSFW, false); }
+    public static void setRandomNsfwEnabled(boolean v) { setFlag(KEY_RANDOM_NSFW, v); }
+
+    /** An r/random row under the r/all row in Reddit's sidebar. */
+    public static boolean isSidebarRandomEnabled() { return flag(KEY_SIDEBAR_RANDOM, true); }
+    public static void setSidebarRandomEnabled(boolean v) { setFlag(KEY_SIDEBAR_RANDOM, v); }
+
+    /** The places last opened from r/all's "Go to" box, newest first. */
+    public static List<String> getRecentPaths() {
+        SharedPreferences sp = navPrefs();
+        return RAllGoTo.parseRecent(sp == null ? null : sp.getString(KEY_RECENT_PATHS, null));
+    }
+
+    public static void setRecentPaths(List<String> paths) {
+        SharedPreferences sp = navPrefs();
+        if (sp != null) sp.edit().putString(KEY_RECENT_PATHS, RAllGoTo.serializeRecent(paths)).apply();
+    }
 
     /** Dim the titles of posts already opened in r/all. */
     public static boolean isDimReadEnabled() { return flag(KEY_DIM_READ, true); }
@@ -620,10 +656,19 @@ public final class RAllFeedHelper {
 
     /** Opens r/all from the "r/all" row in Reddit's sidebar. */
     static void openFromSidebar() {
-        launchRAll(false);
+        launchRAll(false, false);
+    }
+
+    /** Opens r/all on a random subreddit, from the "r/random" row in Reddit's sidebar. */
+    static void openRandomFromSidebar() {
+        launchRAll(false, true);
     }
 
     private static void launchRAll(boolean returning) {
+        launchRAll(returning, false);
+    }
+
+    private static void launchRAll(boolean returning, boolean random) {
         long now = System.currentTimeMillis();
         if (now - lastLaunchMs < 600L) return;
         lastLaunchMs = now;
@@ -637,6 +682,7 @@ public final class RAllFeedHelper {
                 intent = new Intent(activity, RAllActivity.class);
                 intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
                 intent.putExtra(RAllActivity.EXTRA_RETURNING, returning);
+                if (random) intent.putExtra(RAllActivity.EXTRA_RANDOM, true);
                 activity.startActivity(intent);
                 activity.overridePendingTransition(0, 0);
                 return;
@@ -646,6 +692,7 @@ public final class RAllFeedHelper {
                 intent = new Intent(ctx, RAllActivity.class);
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
                 intent.putExtra(RAllActivity.EXTRA_RETURNING, returning);
+                if (random) intent.putExtra(RAllActivity.EXTRA_RANDOM, true);
                 ctx.startActivity(intent);
             }
         } catch (Throwable t) {

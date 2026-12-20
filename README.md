@@ -57,6 +57,13 @@ in **Morphe Manager v2.11.0+** and the **`morphe-desktop` CLI** (v2.7.0+), and a
   Theme settings (**Use Morphe's theme colors in r/all**).
 - Optional: keep the Popular tab and add r/all as its own tab (experimental).
 - An r/all row at the top of Reddit's left sidebar (**r/all in sidebar**).
+- **Go to**: long-press the r/all title, or pick **Go to subreddit…** in the ⋮ menu, to open a subreddit, several
+  joined by `+` (`pics+aww`), a user (`u/name`) or a reddit.com link inside r/all. It remembers the last 10 places.
+- **Random**: Reddit removed r/random in 2024, so r/all picks a random public subreddit itself, from the Go to
+  box, an **r/random** row under r/all in the sidebar (**r/random in the sidebar**), or r/random links. The
+  source is **Random subreddit source**: RedditRand (a third-party list of all subreddits; the request carries
+  only whether NSFW is wanted) or Reddit's own subreddit search. Random NSFW is off until **Allow Random NSFW**
+  is on. Subreddits in your r/all filter are never picked.
 
 ### Settings
 
@@ -181,3 +188,6 @@ Pushing a `v*` tag that matches `version` in `gradle.properties`, `patches-list.
 ## License
 
 GNU General Public License v3.0 — see [LICENSE](LICENSE).
+
+The random subreddit lookup is adapted from [rifpatch](https://github.com/nullfieldloop/rifpatch), which uses
+code from Patcheddit. "This app uses code from Patcheddit. To learn more, visit https://reddit.com/r/patcheddit"

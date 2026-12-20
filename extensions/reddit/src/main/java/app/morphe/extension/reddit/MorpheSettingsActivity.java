@@ -166,6 +166,21 @@ public class MorpheSettingsActivity extends Activity {
         root.addView(returnSwitch);
         addSwitch(root, pad, "r/all in the sidebar", RAllFeedHelper.isSidebarRowEnabled(),
             RAllFeedHelper::setSidebarRowEnabled);
+        addSwitch(root, pad, "r/random in the sidebar", RAllFeedHelper.isSidebarRandomEnabled(),
+            RAllFeedHelper::setSidebarRandomEnabled);
+        Button randomSourceBtn = new Button(this);
+        randomSourceBtn.setAllCaps(false);
+        randomSourceBtn.setText("Random subreddit source: "
+            + MorpheSettingsBridge.randomSourceLabel(RAllFeedHelper.getRandomSource()));
+        randomSourceBtn.setOnClickListener(v -> {
+            String next = RAllRandom.SOURCE_REDDIT_SEARCH.equals(RAllFeedHelper.getRandomSource())
+                ? RAllRandom.SOURCE_REDDIT_RAND : RAllRandom.SOURCE_REDDIT_SEARCH;
+            RAllFeedHelper.setRandomSource(next);
+            randomSourceBtn.setText("Random subreddit source: " + MorpheSettingsBridge.randomSourceLabel(next));
+        });
+        root.addView(randomSourceBtn);
+        addSwitch(root, pad, "Allow Random NSFW", RAllFeedHelper.isRandomNsfwEnabled(),
+            RAllFeedHelper::setRandomNsfwEnabled);
         addSwitch(root, pad, "Open user profiles inside r/all", RAllFeedHelper.isProfilesInsideEnabled(),
             RAllFeedHelper::setProfilesInsideEnabled);
         addSwitch(root, pad, "Video sound in r/all", RAllFeedHelper.isVideoSoundEnabled(),
