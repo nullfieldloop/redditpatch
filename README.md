@@ -1,10 +1,10 @@
 # redditpatch
 
 Companion Morphe patch bundle for the official Reddit Android app (`com.reddit.frontpage` `2026.49.0`,
-builds `2649050` and `2649001`, `minSdk 32`) that makes it look and work as close to **RIF is fun** as possible.
+`2026.50.0` and `2026.51.0`, `minSdk 32`) that makes it look and work as close to **RIF is fun** as possible.
 
 It's **built to stack cleanly alongside [`MorpheApp/morphe-patches`](https://github.com/MorpheApp/morphe-patches)**
-in **Morphe Manager v2.10.2+** and the **`morphe-desktop` CLI**, and also works on its own.
+in **Morphe Manager v2.11.0+** and the **`morphe-desktop` CLI** (v2.7.0+), and also works on its own.
 
 ## Patches
 
@@ -12,8 +12,8 @@ in **Morphe Manager v2.10.2+** and the **`morphe-desktop` CLI**, and also works 
 |---|---|---|
 | Restore r/all feed | On | A real r/all, opened from the Popular tab (see below). |
 | Persistent anonymous browsing | On | Incognito stays on until you turn it off, including when opening posts. |
-| Quick anonymous toggle | On | One-tap Incognito without Reddit's confirmation screens. |
-| Hide navigation clutter | On | Hides Games and Reddit Answers in the bottom bar and adds RIF-style Refresh and Incognito tabs. |
+| Quick anonymous toggle | On | One-tap Incognito without Reddit's intro, confirmation or "You're incognito" screens. |
+| Hide navigation clutter | On | Hides Games and Reddit Answers in the bottom bar and adds RIF-style Refresh and Incognito tabs. Refresh scrolls the current Home feed to the top and reloads it. |
 | Hide UI clutter | On | Removes Games and Recently Visited from the drawer. |
 | Compact feed density | On | Classic (compact) feed by default; Reddit's view switcher still works. |
 | Disable video autoplay | On | Videos and GIFs don't autoplay. |
@@ -68,7 +68,8 @@ switch and the **Apply recommended Morphe settings** button (see below).
    `Hide ads`, `Sanitize sharing links`, `Disable home feed auto-refresh`, …).
 2. Add **`https://github.com/nullfieldloop/redditpatch`** as an additional patch source in
    **Morphe Manager → Patch sources**.
-3. Patch `com.reddit.frontpage` `2026.49.0` (`.apkm`). redditpatch's patches are enabled by default.
+3. Patch `com.reddit.frontpage` `2026.49.0`, `2026.50.0` or `2026.51.0` (`.apkm`). Manager recommends `2026.50.0`.
+   redditpatch's patches are enabled by default.
 
 #### Recommended setup with Morphe Patches
 
@@ -102,8 +103,15 @@ change; see [Building & verifying](#building--verifying).
 
 > Reddit published 2026.49.0 as two builds, 2649050 (APKMirror's "3arch, 6dpi" bundle) and 2649001 (arm64 only,
 > the one **Help me find it** leads to). The patches work on both, but **2649050 is recommended**: on 2649001 the
-> For You and Popular feeds don't load in Anonymous (Incognito) browsing, even with only Morphe's basic patches. Morphe Patches
-> lists 2026.49.0 as experimental, so turn on experimental versions for that source.
+> For You and Popular feeds don't load in Anonymous (Incognito) browsing, even with only Morphe's basic patches.
+> Morphe Patches 2.6.0 lists 2026.49.0 and 2026.50.0 as experimental, so turn on experimental versions for that
+> source.
+>
+> Morphe Patches 2.6.0 doesn't support 2026.51.0 yet, so redditpatch marks it experimental and Manager only offers it
+> with experimental versions turned on for the redditpatch source. redditpatch's patches all apply there, but seven of Morphe's
+> fail: Comment emoji reply, Copy text, Fix NSFW warnings and unintended reveals, Hide post buttons, Post quick
+> buttons, Show flairs in home feed and Tablet grid feed. Turn those off to patch 2026.51.0, or use 2026.50.0 until
+> Morphe Patches supports it.
 
 ### `morphe-desktop` CLI
 

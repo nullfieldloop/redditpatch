@@ -48,7 +48,7 @@ class PatchBundleContractTest {
     )
 
     @Test
-    fun `all user-facing patches have unique names, non-blank descriptions, and target Reddit 2026_49_0`() {
+    fun `all user-facing patches have unique names, non-blank descriptions, and target Reddit 2026_49_0 to 2026_51_0`() {
         val names = allUserPatches.map { requireNotNull(it.name) { "User-facing patch missing name" } }
         assertEquals(names.distinct().size, names.size, "Duplicate patch names found: $names")
 
@@ -56,12 +56,19 @@ class PatchBundleContractTest {
             assertTrue(!patch.description.isNullOrBlank(), "Patch '${patch.name}' must have a description")
             val compat = patch.compatibility?.singleOrNull { it.packageName == "com.reddit.frontpage" }
             assertNotNull(compat, "Patch '${patch.name}' must declare compatibility with com.reddit.frontpage")
-            assertTrue(
-                compat.targets.any { it.version == "2026.49.0" && it.minSdk == 32 },
-                "Patch '${patch.name}' must target Reddit 2026.49.0 with minSdk = 32",
-            )
+            for (version in listOf("2026.49.0", "2026.50.0", "2026.51.0")) {
+                assertTrue(
+                    compat.targets.any { it.version == version && it.minSdk == 32 },
+                    "Patch '${patch.name}' must target Reddit $version with minSdk = 32",
+                )
+            }
             for (target in compat.targets) {
-                // Both 2026.49.0 builds are supported; a pinned build code would also break Morphe's
+                assertEquals(
+                    target.version == "2026.51.0",
+                    target.isExperimental,
+                    "Patch '${patch.name}' must mark only 2026.51.0 experimental, so Manager recommends 2026.50.0",
+                )
+                // Every build of each version is supported; a pinned build code would also break Morphe's
                 // "Help me find it" download lookup.
                 assertEquals(null, target.versionCodes, "Patch '${patch.name}' must not pin a Reddit build code")
             }

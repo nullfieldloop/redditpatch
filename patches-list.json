@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "patches": [
     {
       "name": "Change app name",
@@ -23,6 +23,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
@@ -75,6 +89,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
@@ -115,6 +143,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
@@ -142,6 +184,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
@@ -169,6 +225,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
@@ -196,6 +266,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
@@ -223,6 +307,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
@@ -250,6 +348,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
@@ -277,6 +389,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
@@ -304,6 +430,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
@@ -331,6 +471,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
@@ -358,6 +512,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
@@ -366,7 +534,7 @@
     },
     {
       "name": "Quick anonymous toggle",
-      "description": "Skips Reddit's Anonymous (Incognito) intro and confirmation screens, so Incognito turns on and off in one tap, including from the bottom bar's Incognito button.",
+      "description": "Skips Reddit's Anonymous (Incognito) intro, confirmation and \"You're incognito\" screens, so Incognito turns on and off in one tap, including from the bottom bar's Incognito button.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -385,6 +553,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
@@ -412,6 +594,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
@@ -467,6 +663,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
@@ -494,6 +704,20 @@
               "isExperimental": false,
               "minSdk": 32,
               "description": "Use build 2649050. On build 2649001 the For You and Popular feeds don't load in Anonymous browsing."
+            },
+            {
+              "version": "2026.50.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 32,
+              "description": null
+            },
+            {
+              "version": "2026.51.0",
+              "versionCodes": null,
+              "isExperimental": true,
+              "minSdk": 32,
+              "description": "Morphe Patches 2.6.0 doesn't support this version yet. Use 2026.50.0 to apply both bundles."
             }
           ]
         }
