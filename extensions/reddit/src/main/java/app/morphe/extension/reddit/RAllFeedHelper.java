@@ -592,7 +592,9 @@ public final class RAllFeedHelper {
         long since = pendingReturnSinceMs;
         if (since == 0L) return;
         pendingReturnSinceMs = 0L;
-        if (!isReturnToRAllEnabled() || System.currentTimeMillis() - since > RETURN_WINDOW_MS) return;
+        boolean forced = pendingReturnForced;
+        pendingReturnForced = false;
+        if (!(forced || isReturnToRAllEnabled()) || System.currentTimeMillis() - since > RETURN_WINDOW_MS) return;
         // Let the pop transition finish before covering Home with r/all again.
         main().postDelayed(() -> launchRAll(true), 150L);
     }
@@ -603,9 +605,18 @@ public final class RAllFeedHelper {
 
     /** Called right before RAllActivity opens a post/subreddit in Reddit. */
     static void markOpeningFromRAll() {
-        reopenSinceMs = 0L;
-        pendingReturnSinceMs = isReturnToRAllEnabled() ? System.currentTimeMillis() : 0L;
+        markOpeningFromRAll(false);
     }
+
+    /** @param alwaysReturn come back to r/all afterwards even if "Return to r/all after posts" is off. */
+    static void markOpeningFromRAll(boolean alwaysReturn) {
+        reopenSinceMs = 0L;
+        pendingReturnForced = alwaysReturn;
+        pendingReturnSinceMs = alwaysReturn || isReturnToRAllEnabled() ? System.currentTimeMillis() : 0L;
+    }
+
+    /** The pending return was asked for regardless of the "Return to r/all after posts" setting. */
+    private static volatile boolean pendingReturnForced;
 
     /** Called when the user leaves r/all on purpose (back / ←): return Home's pager to the previous tab. */
     static void onExplicitExit() {

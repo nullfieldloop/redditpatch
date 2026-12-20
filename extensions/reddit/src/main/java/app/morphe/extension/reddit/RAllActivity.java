@@ -1638,15 +1638,23 @@ public final class RAllActivity extends Activity {
             navigateTo("/r/" + item.subreddit);
             return;
         }
+        openSubredditInReddit(item.subreddit, false);
+    }
+
+    /**
+     * Opens a subreddit in Reddit's own screens; closing it comes back to r/all when "Return to r/all after posts"
+     * is on, or always with {@code alwaysReturn}.
+     */
+    private void openSubredditInReddit(String name, boolean alwaysReturn) {
         try {
-            Intent intent = new Intent(Intent.ACTION_VIEW,
-                Uri.parse("https://www.reddit.com/r/" + item.subreddit + "/"));
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.reddit.com/r/" + name + "/"));
             intent.setPackage(getPackageName());
             saveToCache();
-            RAllFeedHelper.markOpeningFromRAll();
+            RAllFeedHelper.markOpeningFromRAll(alwaysReturn);
             startActivity(intent);
         } catch (Throwable t) {
             CrashLogHelper.logException("RAllActivity", t);
+            Toast.makeText(this, "Could not open r/" + name + " in Reddit", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -2587,6 +2595,11 @@ public final class RAllActivity extends Activity {
                 if (picked == null) {
                     Toast.makeText(this, failure != null ? failure : "Couldn't find a random subreddit",
                         Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (nsfw) {
+                    // 18+ subreddits open in Reddit itself, which handles their age gate; Back comes to r/all.
+                    openSubredditInReddit(picked, true);
                     return;
                 }
                 while (!overlays.isEmpty()) popOverlay(true);
