@@ -71,7 +71,8 @@ in **Morphe Manager v2.11.0+** and the **`morphe-desktop` CLI** (v2.7.0+), and a
   only whether NSFW is wanted) or Reddit's own subreddit search. Random NSFW is off until **Allow Random NSFW**
   is on; then the Go to box shows it and the sidebar gets an **r/randnsfw** row. NSFW picks open in Reddit
   itself, and Back returns to r/all. Subreddits in your r/all
-  filter are never picked.
+  filter are never picked. On a random subreddit, the dice button in the toolbar (or **Another random
+  subreddit** in the ⋮ menu) swaps it for a new one; Back still returns to where you started.
 
 ### Settings
 

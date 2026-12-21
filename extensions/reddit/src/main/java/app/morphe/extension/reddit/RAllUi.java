@@ -114,7 +114,10 @@ final class RAllUi {
         FULLSCREEN_EXIT("S:M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20"),
         OPEN_EXTERNAL("S:M14 4 H20 V10 M20 4 L11 13 M18 14 V20 H4 V6 H10"),
         SEND("F:M3 20.5 L21.5 12 L3 3.5 L5.6 12 Z"),
-        GALLERY("S:M7 7 H20 V20 H7 Z M4 17 V4 H17");
+        GALLERY("S:M7 7 H20 V20 H7 Z M4 17 V4 H17"),
+        DICE("S:M6 4.5 H18 C18.8 4.5 19.5 5.2 19.5 6 V18 C19.5 18.8 18.8 19.5 18 19.5 H6 C5.2 19.5 4.5 18.8 "
+            + "4.5 18 V6 C4.5 5.2 5.2 4.5 6 4.5 Z",
+            "F:O8.7 8.7 1.4 O15.3 8.7 1.4 O12 12 1.4 O8.7 15.3 1.4 O15.3 15.3 1.4");
 
         final String[] parts;
 

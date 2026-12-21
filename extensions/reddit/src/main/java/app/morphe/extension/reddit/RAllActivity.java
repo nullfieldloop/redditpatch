@@ -189,6 +189,9 @@ public final class RAllActivity extends Activity {
     private String currentPath = "/r/all";
     /** The current place was opened from the Go to box (see {@link #navigateTo(String, boolean)}). */
     private boolean currentFromGoTo;
+    /** The current place is a subreddit Random picked; another pick replaces it on the Back stack. */
+    private boolean currentFromRandom;
+    private ImageView nextRandomButton;
     /** Feeds you navigated away from inside r/all (subreddits), restored by Back. */
     private final Deque<Snapshot> navStack = new ArrayDeque<>();
     /** Where you were before Refresh / jumping to the top; restored by the forward pill. */
@@ -655,6 +658,13 @@ public final class RAllActivity extends Activity {
         sortLp.rightMargin = dp(4);
         toolbar.addView(sortSubtitle, sortLp);
 
+        // Shown only on a subreddit Random picked: one tap swaps it for another random subreddit.
+        nextRandomButton = RAllUi.iconButton(this, RAllUi.Icon.DICE, RAllUi.TEXT);
+        nextRandomButton.setContentDescription("Another random subreddit");
+        nextRandomButton.setOnClickListener(v -> openRandom(false));
+        nextRandomButton.setVisibility(View.GONE);
+        toolbar.addView(nextRandomButton);
+
         ImageView refresh = RAllUi.iconButton(this, RAllUi.Icon.REFRESH, RAllUi.TEXT);
         refresh.setOnClickListener(v -> refreshFeed());
         toolbar.addView(refresh);
@@ -809,6 +819,7 @@ public final class RAllActivity extends Activity {
         PopupMenu menu = new PopupMenu(this, anchor);
         Menu m = menu.getMenu();
         m.add(0, 8, 0, "Go to subreddit…");
+        if (currentFromRandom) m.add(0, 9, 0, "Another random subreddit");
         m.add(0, 1, 0, "Return to r/all after posts").setCheckable(true)
             .setChecked(RAllFeedHelper.isReturnToRAllEnabled());
         m.add(0, 2, 1, compactView ? "Card view" : "Compact view");
@@ -820,6 +831,10 @@ public final class RAllActivity extends Activity {
             .setChecked(RAllFeedHelper.isSeparateTabEnabled());
         m.add(0, 7, 6, "All redditpatch settings…");
         menu.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == 9) {
+                openRandom(false);
+                return true;
+            }
             switch (item.getItemId()) {
                 case 8:
                     showGoToDialog();
@@ -2420,6 +2435,7 @@ public final class RAllActivity extends Activity {
         String time;
         String after;
         boolean fromGoTo;
+        boolean fromRandom;
         View post;
         Runnable postRefresher;
         List<PostItem> posts;
@@ -2434,6 +2450,7 @@ public final class RAllActivity extends Activity {
         sn.time = time;
         sn.after = afterToken;
         sn.fromGoTo = currentFromGoTo;
+        sn.fromRandom = currentFromRandom;
         sn.post = parkedPost;
         sn.postRefresher = parkedPostRefresher;
         sn.posts = new ArrayList<>(posts);
@@ -2450,6 +2467,7 @@ public final class RAllActivity extends Activity {
         progressBar.setVisibility(View.INVISIBLE);
         currentPath = sn.path;
         currentFromGoTo = sn.fromGoTo;
+        setCurrentFromRandom(sn.fromRandom);
         sort = sn.sort;
         time = sn.time;
         posts.clear();
@@ -2504,6 +2522,11 @@ public final class RAllActivity extends Activity {
     private View parkedPost;
     private Runnable parkedPostRefresher;
 
+    private void setCurrentFromRandom(boolean fromRandom) {
+        currentFromRandom = fromRandom;
+        if (nextRandomButton != null) nextRandomButton.setVisibility(fromRandom ? View.VISIBLE : View.GONE);
+    }
+
     private static boolean isRootPath(String path) {
         return path == null || "/r/all".equalsIgnoreCase(path);
     }
@@ -2518,9 +2541,16 @@ public final class RAllActivity extends Activity {
      *                 Back returns to where the first Go to started instead of stepping through every jump.
      */
     private void navigateTo(String path, boolean fromGoTo) {
+        navigateTo(path, fromGoTo, false);
+    }
+
+    /** @param fromRandom the place is a Random pick. It replaces an earlier Random pick on the Back stack. */
+    private void navigateTo(String path, boolean fromGoTo, boolean fromRandom) {
         if (path.equalsIgnoreCase(currentPath)) return;
-        if (!(fromGoTo && currentFromGoTo)) navStack.push(snapshot());
+        boolean replace = (fromGoTo && currentFromGoTo) || (fromRandom && currentFromRandom);
+        if (!replace) navStack.push(snapshot());
         currentFromGoTo = fromGoTo;
+        setCurrentFromRandom(fromRandom);
         if (!path.startsWith("/user/") && currentPath != null && currentPath.startsWith("/user/")) {
             // Leaving a profile for a subreddit: use r/all's saved sort, not the profile's New.
             sort = getPrefs().getString(KEY_SORT, "hot");
@@ -2807,7 +2837,7 @@ public final class RAllActivity extends Activity {
                     return;
                 }
                 while (!overlays.isEmpty()) popOverlay(true);
-                navigateTo("/r/" + picked);
+                navigateTo("/r/" + picked, false, true);
             });
         }, "rall-random").start();
     }
