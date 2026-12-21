@@ -418,7 +418,7 @@ public final class MorpheSettingsBridge {
         logs.setTitle("Crash & exception logs");
         logs.setSummary("View, copy or clear redditpatch logs");
         logs.setOnPreferenceClickListener(p -> {
-            ctx.startActivity(new Intent(ctx, MorpheSettingsActivity.class));
+            CrashLogDialog.show(ctx);
             return true;
         });
         diag.addPreference(logs);

@@ -2477,6 +2477,12 @@ public final class RAllActivity extends Activity {
         if (path.equalsIgnoreCase(currentPath)) return;
         if (!(fromGoTo && currentFromGoTo)) navStack.push(snapshot());
         currentFromGoTo = fromGoTo;
+        if (path.startsWith("/user/")) {
+            // A profile starts on New: r/all's sort (such as Top of this week) often leaves a profile empty.
+            // Back restores r/all's own sort from the snapshot.
+            sort = "new";
+            updateSortLabel();
+        }
         hideForwardPill();
         currentPath = path;
         posts.clear();
