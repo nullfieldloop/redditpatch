@@ -15,14 +15,11 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewParent;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
 import java.lang.ref.WeakReference;
-import java.util.ArrayList;
-import java.util.Iterator;
 
 /**
  * The dice on Reddit's top toolbar while a Random NSFW pick is open in Reddit (r/all can't show 18+ subreddits
@@ -30,8 +27,7 @@ import java.util.Iterator;
  * Random NSFW pick in Reddit. So picks replace each other and Back still lands on r/all.
  *
  * <p>Every Reddit screen reports its attach and detach (hooked in BaseScreen). The dice shows while the pick's
- * subreddit screen is attached and every screen attached after it lives inside the pick's view (its feed and
- * header). A post, a warning or another subreddit opened from the pick hides it.
+ * subreddit screen is attached, so a post, a warning or another subreddit opened from the pick hides it.
  *
  * <p>Views are only changed in posted runnables: a screen can detach while the decor view is drawing, and adding or
  * removing a child then crashes in ViewGroup.dispatchDraw.
@@ -47,7 +43,8 @@ final class RAllNsfwDice {
     /**
      * Distance from the window's right edge to the dice's right edge. Reddit's toolbar is drawn by Compose, so its
      * icons can't be measured. Its right-side icons start 152dp from the edge and move 20dp left when the toolbar
-     * collapses on scroll; 180dp clears both, and leaves room for a 21-character subreddit name on the left.
+     * collapses on scroll; 180dp clears both. While collapsed, a subreddit name of about 15 or more characters
+     * reaches under the dice.
      */
     private static final int END_MARGIN_DP = 180;
 
@@ -56,18 +53,8 @@ final class RAllNsfwDice {
     private static volatile long rerollRequestedAtMs;
     /** The first subreddit screen that attached after the pick was opened: the pick itself. */
     private static WeakReference<Object> pickScreen = new WeakReference<>(null);
-    /** Attached Reddit screens with their views, oldest first. Main thread only. */
-    private static final ArrayList<Entry> attached = new ArrayList<>();
-
-    private static final class Entry {
-        final WeakReference<Object> screen;
-        final WeakReference<View> view;
-
-        Entry(Object screen, View view) {
-            this.screen = new WeakReference<>(screen);
-            this.view = new WeakReference<>(view);
-        }
-    }
+    /** Whether the pick's screen is attached. Reddit detaches it when anything opens over it. */
+    private static boolean pickAttached;
 
     private RAllNsfwDice() {}
 
@@ -75,12 +62,14 @@ final class RAllNsfwDice {
     static void onPickOpenedInReddit() {
         active = true;
         pickScreen = new WeakReference<>(null);
+        pickAttached = false;
     }
 
     /** r/all is showing again, or Reddit went back to Home: the pick is closed, so the dice goes away. */
     static void onPickClosed(Activity mainActivity) {
         active = false;
         pickScreen = new WeakReference<>(null);
+        pickAttached = false;
         if (mainActivity != null) refresh(mainActivity);
     }
 
@@ -94,18 +83,20 @@ final class RAllNsfwDice {
     /** A Reddit screen attached its view. */
     static void onScreenAttached(Object screen, View view) {
         if (screen == null) return;
-        forget(screen);
-        attached.add(new Entry(screen, view));
-        if (active && pickScreen.get() == null && isSubredditScreen(screen)) {
+        Object pick = pickScreen.get();
+        if (active && pick == null && isSubredditScreen(screen)) {
             pickScreen = new WeakReference<>(screen);
+            pick = screen;
         }
+        if (screen != pick) return;
+        pickAttached = true;
         refresh(activityOf(view));
     }
 
     /** A Reddit screen detached its view. */
     static void onScreenDetached(Object screen, View view) {
-        if (screen == null) return;
-        forget(screen);
+        if (screen == null || screen != pickScreen.get()) return;
+        pickAttached = false;
         refresh(activityOf(view));
     }
 
@@ -114,46 +105,18 @@ final class RAllNsfwDice {
         refresh(activity);
     }
 
-    private static void forget(Object screen) {
-        Iterator<Entry> it = attached.iterator();
-        while (it.hasNext()) {
-            Object s = it.next().screen.get();
-            if (s == null || s == screen) it.remove();
-        }
-    }
-
     private static boolean isSubredditScreen(Object screen) {
         String name = screen.getClass().getName();
         return SUBREDDIT_PAGER.equals(name) || SUBREDDIT_FEED.equals(name);
     }
 
-    /** True when the pick is attached and every screen attached after it is shown inside the pick's view. */
+    /**
+     * True while the pick's screen is attached. Reddit detaches it when a post, a warning or another subreddit
+     * opens over it, and attaches it again on Back. Its feed, the bottom navigation and the community drawer
+     * attach alongside it and don't count.
+     */
     static boolean pickOnTop() {
-        Object pick = pickScreen.get();
-        if (!active || pick == null) return false;
-        View pickView = null;
-        boolean afterPick = false;
-        for (Entry e : attached) {
-            Object s = e.screen.get();
-            if (s == null) continue;
-            if (s == pick) {
-                pickView = e.view.get();
-                afterPick = true;
-                continue;
-            }
-            if (afterPick && !isInside(e.view.get(), pickView)) return false;
-        }
-        return afterPick;
-    }
-
-    private static boolean isInside(View view, View ancestor) {
-        if (view == null || ancestor == null) return false;
-        ViewParent p = view.getParent();
-        while (p != null) {
-            if (p == ancestor) return true;
-            p = p.getParent();
-        }
-        return false;
+        return active && pickAttached && pickScreen.get() != null;
     }
 
     private static Activity activityOf(View view) {
