@@ -2300,7 +2300,8 @@ public final class RAllActivity extends Activity {
         h.title.setTextColor(dim ? RAllUi.TEXT_2 : RAllUi.TEXT);
         bindFlair(h.flair, item);
 
-        boolean obscured = (item.over18 || item.spoiler) && !revealed.contains(item.id);
+        boolean coverNsfw = item.over18 && !RAllFeedHelper.isShowNsfwMediaEnabled();
+        boolean obscured = (coverNsfw || item.spoiler) && !revealed.contains(item.id);
         boolean hasPreview = item.previewUrl != null && item.previewW > 0 && item.previewH > 0;
         boolean showBody = !compact && item.isSelf && !TextUtils.isEmpty(item.selftext);
         h.body.setVisibility(showBody ? View.VISIBLE : View.GONE);
@@ -2349,7 +2350,7 @@ public final class RAllActivity extends Activity {
                 h.mediaImage.setTag(null);
                 h.mediaImage.setImageDrawable(null);
                 h.mediaOverlay.setVisibility(View.VISIBLE);
-                h.mediaOverlay.setText(item.over18 ? "NSFW\nTap to view" : "Spoiler\nTap to view");
+                h.mediaOverlay.setText(coverNsfw ? "NSFW\nTap to view" : "Spoiler\nTap to view");
                 h.mediaOverlay.setBackgroundColor(RAllUi.PILL_ACTIVE);
                 h.media.setOnClickListener(v -> {
                     revealed.add(item.id);

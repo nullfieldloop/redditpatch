@@ -368,6 +368,10 @@ public final class MorpheSettingsBridge {
                     + RAllFeedHelper.morpheFilterCount() + " rules now)",
                 RAllFeedHelper.isUseMorpheFiltersEnabled(), RAllFeedHelper::setUseMorpheFiltersEnabled);
         }
+        sw(ctx, rall, "rall_show_nsfw_media", "Show NSFW media uncovered",
+            "Show NSFW images and videos in r/all without the tap-to-view cover. Posts keep their NSFW tag and "
+                + "spoilers stay covered. Reddit still decides whether NSFW posts appear in r/all at all",
+            RAllFeedHelper.isShowNsfwMediaEnabled(), RAllFeedHelper::setShowNsfwMediaEnabled);
         sw(ctx, rall, "rall_dim_read", "Dim read posts",
             "Grey out titles of posts you've already opened in r/all",
             RAllFeedHelper.isDimReadEnabled(), RAllFeedHelper::setDimReadEnabled);
@@ -481,6 +485,7 @@ public final class MorpheSettingsBridge {
         setChecked(page, "rall_hide_forward_on_scroll", RAllFeedHelper.isHideForwardOnScrollEnabled());
         setChecked(page, "rall_subreddit_filter", RAllFeedHelper.isSubredditFilterEnabled());
         setChecked(page, "main_feed_subreddit_filter", RAllFeedHelper.isMainFeedSubredditFilterEnabled());
+        setChecked(page, "rall_show_nsfw_media", RAllFeedHelper.isShowNsfwMediaEnabled());
         setChecked(page, "rall_dim_read", RAllFeedHelper.isDimReadEnabled());
         setChecked(page, "rall_use_morphe_theme", RAllFeedHelper.isUseMorpheThemeEnabled());
         Preference theme = page.findPreference("redditpatch_rall_theme");

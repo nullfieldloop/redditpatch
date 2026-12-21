@@ -50,6 +50,9 @@ in **Morphe Manager v2.11.0+** and the **`morphe-desktop` CLI** (v2.7.0+), and a
 - Video sound is off by default (**Video sound in r/all**). The speaker button in any video turns it on or off
   for every video, or only that video if **Speaker button applies to all videos** is off. Videos play with
   Reddit's separate audio track.
+- NSFW and spoiler images and videos are covered until you tap them. **Show NSFW media uncovered** (off by
+  default) shows NSFW media straight away. Spoilers stay covered, and Reddit still decides whether NSFW posts
+  appear in r/all.
 - Posts you've opened, including by tapping their image, GIF or video (**Mark read when opening media**), are
   dimmed (or hidden, if you choose), and a floating button jumps between top-level comments.
 - Light, dark and pitch black themes (**r/all theme**). The default follows Reddit's theme. With

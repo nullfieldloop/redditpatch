@@ -80,6 +80,7 @@ public final class RAllFeedHelper {
     static final String KEY_SHARE_RECENT = "rall_share_recent_visits";
     static final String KEY_RECENT_PATHS = "rall_recent_paths";
     static final String KEY_DIM_READ = "rall_dim_read_posts";
+    static final String KEY_SHOW_NSFW_MEDIA = "rall_show_nsfw_media";
     static final String KEY_HIDE_READ = "rall_hide_read_posts";
     static final String KEY_READ_IDS = "rall_read_post_ids";
     static final String KEY_COMMENT_NAV = "rall_comment_nav_button";
@@ -384,6 +385,10 @@ public final class RAllFeedHelper {
     /** Dim the titles of posts already opened in r/all. */
     public static boolean isDimReadEnabled() { return flag(KEY_DIM_READ, true); }
     public static void setDimReadEnabled(boolean v) { setFlag(KEY_DIM_READ, v); }
+
+    /** Show NSFW images and videos in r/all without the tap-to-view cover. Off by default; spoilers stay covered. */
+    public static boolean isShowNsfwMediaEnabled() { return flag(KEY_SHOW_NSFW_MEDIA, false); }
+    public static void setShowNsfwMediaEnabled(boolean v) { setFlag(KEY_SHOW_NSFW_MEDIA, v); }
 
     /** Leave posts already opened out of r/all listings when they load. */
     public static boolean isHideReadEnabled() { return flag(KEY_HIDE_READ, false); }

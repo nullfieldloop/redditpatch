@@ -225,6 +225,8 @@ public class MorpheSettingsActivity extends Activity {
             addSwitch(root, pad, "Use Morphe's filters in r/all", RAllFeedHelper.isUseMorpheFiltersEnabled(),
                 RAllFeedHelper::setUseMorpheFiltersEnabled);
         }
+        addSwitch(root, pad, "Show NSFW media uncovered in r/all", RAllFeedHelper.isShowNsfwMediaEnabled(),
+            RAllFeedHelper::setShowNsfwMediaEnabled);
         addSwitch(root, pad, "Dim read posts in r/all", RAllFeedHelper.isDimReadEnabled(),
             RAllFeedHelper::setDimReadEnabled);
         addSwitch(root, pad, "Hide read posts in r/all", RAllFeedHelper.isHideReadEnabled(),
