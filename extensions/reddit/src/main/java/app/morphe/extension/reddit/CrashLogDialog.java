@@ -29,7 +29,8 @@ final class CrashLogDialog {
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         text.setTextIsSelectable(true);
         text.setText(logs.isEmpty() ? EMPTY : logs);
-        int pad = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20, ctx.getResources().getDisplayMetrics());
+        // 24dp matches the dialog title's inset, so the log text lines up under it.
+        int pad = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 24, ctx.getResources().getDisplayMetrics());
         text.setPadding(pad, pad / 2, pad, pad / 2);
         ScrollView scroll = new ScrollView(ctx);
         scroll.addView(text);
