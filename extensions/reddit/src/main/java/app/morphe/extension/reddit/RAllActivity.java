@@ -1656,8 +1656,7 @@ public final class RAllActivity extends Activity {
 
     private void openSubreddit(PostItem item) {
         if (RAllFeedHelper.isOpenPostsInsideEnabled()) {
-            while (!overlays.isEmpty()) popOverlay(true);
-            navigateTo("/r/" + item.subreddit);
+            openInsideKeepingPost("/r/" + item.subreddit);
             return;
         }
         openSubredditInReddit(item.subreddit, false);
@@ -2418,6 +2417,8 @@ public final class RAllActivity extends Activity {
         String time;
         String after;
         boolean fromGoTo;
+        View post;
+        Runnable postRefresher;
         List<PostItem> posts;
         int first;
         int top;
@@ -2430,6 +2431,8 @@ public final class RAllActivity extends Activity {
         sn.time = time;
         sn.after = afterToken;
         sn.fromGoTo = currentFromGoTo;
+        sn.post = parkedPost;
+        sn.postRefresher = parkedPostRefresher;
         sn.posts = new ArrayList<>(posts);
         sn.first = listView.getFirstVisiblePosition();
         View top = listView.getChildAt(0);
@@ -2458,7 +2461,45 @@ public final class RAllActivity extends Activity {
         final int top = sn.top;
         listView.post(() -> listView.setSelectionFromTop(first, top));
         if (posts.isEmpty()) loadPage(true);
+        if (sn.post != null && sn.post.getParent() == contentFrame) {
+            // Back to the post that was open when this place was left.
+            sn.post.setVisibility(View.VISIBLE);
+            overlays.add(sn.post);
+            postOverlay = sn.post;
+            postHeaderRefresher = sn.postRefresher;
+            if (forwardPill != null) forwardPill.setVisibility(View.GONE);
+            updateSystemBars();
+        }
     }
+
+    /**
+     * Opens a subreddit or profile from wherever you are. From an open post, the post is hidden and kept on the
+     * Back stack, so Back returns to it with its comments and scroll position. Anything else open (image viewer,
+     * video, comment box) is closed as before.
+     */
+    private void openInsideKeepingPost(String path) {
+        boolean onlyPostOpen = overlays.size() == 1 && overlays.get(0) == postOverlay && postOverlay != null;
+        if (!onlyPostOpen || path.equalsIgnoreCase(currentPath)) {
+            while (!overlays.isEmpty()) popOverlay(true);
+            navigateTo(path);
+            return;
+        }
+        View post = postOverlay;
+        pausePlayers(post);
+        hideKeyboard(post);
+        post.setVisibility(View.GONE);
+        overlays.clear();
+        updateSystemBars();
+        parkedPost = post;
+        parkedPostRefresher = postHeaderRefresher;
+        navigateTo(path);
+        parkedPost = null;
+        parkedPostRefresher = null;
+    }
+
+    /** A post hidden by {@link #openInsideKeepingPost}; {@link #snapshot()} stores it with the place it covers. */
+    private View parkedPost;
+    private Runnable parkedPostRefresher;
 
     private static boolean isRootPath(String path) {
         return path == null || "/r/all".equalsIgnoreCase(path);
@@ -2477,6 +2518,12 @@ public final class RAllActivity extends Activity {
         if (path.equalsIgnoreCase(currentPath)) return;
         if (!(fromGoTo && currentFromGoTo)) navStack.push(snapshot());
         currentFromGoTo = fromGoTo;
+        if (!path.startsWith("/user/") && currentPath != null && currentPath.startsWith("/user/")) {
+            // Leaving a profile for a subreddit: use r/all's saved sort, not the profile's New.
+            sort = getPrefs().getString(KEY_SORT, "hot");
+            time = getPrefs().getString(KEY_TIME, "day");
+            updateSortLabel();
+        }
         if (path.startsWith("/user/")) {
             // A profile starts on New: r/all's sort (such as Top of this week) often leaves a profile empty.
             // Back restores r/all's own sort from the snapshot.
@@ -4074,8 +4121,7 @@ public final class RAllActivity extends Activity {
     private void openUser(String name) {
         if (TextUtils.isEmpty(name) || "[deleted]".equals(name)) return;
         if (RAllFeedHelper.isOpenPostsInsideEnabled() && RAllFeedHelper.isProfilesInsideEnabled()) {
-            while (!overlays.isEmpty()) popOverlay(true);
-            navigateTo("/user/" + name + "/submitted");
+            openInsideKeepingPost("/user/" + name + "/submitted");
             return;
         }
         try {
