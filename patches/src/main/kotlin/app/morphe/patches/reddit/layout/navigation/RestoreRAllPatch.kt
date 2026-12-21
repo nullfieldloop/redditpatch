@@ -275,6 +275,27 @@ val restoreRAllPatch = patch(
             """.trimIndent(),
         )
 
+        // Every Reddit screen reports its attach and detach, so the Random NSFW dice shows only on the pick's
+        // subreddit screen. BaseScreen's onAttach/onDetach are the (View)V methods that trace those names.
+        val view = listOf("Landroid/view/View;")
+        for ((label, trace, hook) in listOf(
+            Triple("onAttach", "onAttach", "onScreenAttached"),
+            Triple("onDetach", "onDetach", "onScreenDetached"),
+        )) {
+            val method = allClasses().singleMethod("BaseScreen $label(View)") { cls, m ->
+                cls.type == BASE_SCREEN && m.params == view && m.returnType == "V" && m.usesString(trace)
+            }
+            mutable(method).addInstructions(
+                0,
+                """
+                    invoke-static { p0, p1 }, $R_ALL_HELPER->$hook(Ljava/lang/Object;Landroid/view/View;)V
+                """.trimIndent(),
+            )
+        }
+        if (allClasses().none { it.type == "Lcom/reddit/screens/pager/v2/SubredditPagerV2Screen;" }) {
+            throw PatchException("Reddit's subreddit screen class is missing; the Random NSFW dice needs it")
+        }
+
         document("AndroidManifest.xml").use { manifest ->
             val application = manifest.getElementsByTagName("application").item(0) as? Element
                 ?: throw PatchException("AndroidManifest.xml has no <application> element.")

@@ -593,6 +593,24 @@ public final class RAllFeedHelper {
         return true;
     }
 
+    /** Hooked at the start of BaseScreen.onAttach: a Reddit screen's view was attached. */
+    public static void onScreenAttached(Object screen, View view) {
+        try {
+            RAllNsfwDice.onScreenAttached(screen, view);
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllFeedHelper", t);
+        }
+    }
+
+    /** Hooked at the start of BaseScreen.onDetach: a Reddit screen's view was detached. */
+    public static void onScreenDetached(Object screen, View view) {
+        try {
+            RAllNsfwDice.onScreenDetached(screen, view);
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllFeedHelper", t);
+        }
+    }
+
     /**
      * Hooked at the start of HomePagerScreen.onAttach. Fires whenever Reddit's Home pager becomes visible again,
      * e.g. after closing a post that was opened from r/all.
