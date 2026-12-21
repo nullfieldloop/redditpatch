@@ -526,6 +526,50 @@ public final class MorpheSettingsBridge {
         }
     }
 
+    /**
+     * The page was opened straight from r/all, so Back from it should return to r/all, not to Morphe's settings
+     * list. A nested PreferenceScreen shows as a dialog; closing that dialog also closes the settings screen.
+     */
+    private static void closeWithPage(PreferenceFragment fragment, PreferenceScreen page, int attempt) {
+        try {
+            android.app.Dialog dialog = page.getDialog();
+            if (dialog == null) {
+                if (attempt < 10) main().postDelayed(() -> closeWithPage(fragment, page, attempt + 1), 100L);
+                return;
+            }
+            dialog.setOnDismissListener(d -> {
+                page.onDismiss(d);
+                main().post(() -> closeSettingsHost(fragment));
+            });
+        } catch (Throwable t) {
+            CrashLogHelper.logException("MorpheSettingsBridge", t);
+        }
+    }
+
+    /**
+     * Closes the screen that hosts Morphe's settings list: the MorpheSettingsDialog fragment (through its own
+     * closeSettings, which also offers a restart when needed), or the legacy WebBrowserActivity.
+     */
+    private static void closeSettingsHost(PreferenceFragment fragment) {
+        try {
+            Fragment parent = fragment.getParentFragment();
+            if (parent instanceof android.app.DialogFragment) {
+                try {
+                    java.lang.reflect.Method close = parent.getClass().getDeclaredMethod("closeSettings");
+                    close.setAccessible(true);
+                    close.invoke(parent);
+                } catch (NoSuchMethodException e) {
+                    ((android.app.DialogFragment) parent).dismiss();
+                }
+                return;
+            }
+            Activity activity = fragment.getActivity();
+            if (activity != null && !activity.isFinishing() && isMorpheSettingsActivity(activity)) activity.finish();
+        } catch (Throwable t) {
+            CrashLogHelper.logException("MorpheSettingsBridge", t);
+        }
+    }
+
     private static void openPage(PreferenceFragment fragment, PreferenceScreen page, int attempt) {
         try {
             View view = fragment.getView();
@@ -540,6 +584,7 @@ public final class MorpheSettingsBridge {
                     list.setSelection(i);
                     View child = list.getChildAt(i - list.getFirstVisiblePosition());
                     list.performItemClick(child, i, adapter.getItemId(i));
+                    main().postDelayed(() -> closeWithPage(fragment, page, 0), 150L);
                     return;
                 }
             }

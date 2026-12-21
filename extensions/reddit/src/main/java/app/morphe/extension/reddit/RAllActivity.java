@@ -187,6 +187,8 @@ public final class RAllActivity extends Activity {
     private TextView titleView;
     /** Listing currently shown: "/r/all" or "/r/<sub>". */
     private String currentPath = "/r/all";
+    /** The current place was opened from the Go to box (see {@link #navigateTo(String, boolean)}). */
+    private boolean currentFromGoTo;
     /** Feeds you navigated away from inside r/all (subreddits), restored by Back. */
     private final Deque<Snapshot> navStack = new ArrayDeque<>();
     /** Where you were before Refresh / jumping to the top; restored by the forward pill. */
@@ -209,6 +211,8 @@ public final class RAllActivity extends Activity {
         public String url = "";
         public String selftext = "";
         public String flair = "";
+        /** Flair as text and emoji parts; {@link #flair} is its words without emoji codes. */
+        public List<RAllFlair.Part> flairParts = java.util.Collections.emptyList();
         public long createdUtc;
         public int score;
         public int numComments;
@@ -415,8 +419,17 @@ public final class RAllActivity extends Activity {
         FeedCache c = feedCache;
         if (c == null || c.posts == null || c.posts.isEmpty()) return false;
         if (System.currentTimeMillis() - c.savedAt > FEED_CACHE_TTL_MS) return false;
-        if (!account.equals(c.account) || !sort.equals(c.sort) || !time.equals(c.time)) return false;
-        currentPath = c.path == null ? "/r/all" : c.path;
+        String cachedPath = c.path == null ? "/r/all" : c.path;
+        if (!account.equals(c.account)) return false;
+        if (isRootPath(cachedPath)) {
+            if (!sort.equals(c.sort) || !time.equals(c.time)) return false;
+        } else if (c.sort != null && c.time != null) {
+            // A subreddit or profile keeps the sort it was shown with; r/all's saved sort doesn't apply to it.
+            sort = c.sort;
+            time = c.time;
+            updateSortLabel();
+        }
+        currentPath = cachedPath;
         updateTitle();
         posts.clear();
         posts.addAll(c.posts);
@@ -700,7 +713,8 @@ public final class RAllActivity extends Activity {
     private void setSort(String newSort, String newTime) {
         sort = newSort;
         time = newTime;
-        getPrefs().edit().putString(KEY_SORT, sort).putString(KEY_TIME, time).apply();
+        // Only r/all's own sort is remembered. A sort picked on a subreddit or profile stays with that place.
+        if (isRootPath(currentPath)) getPrefs().edit().putString(KEY_SORT, sort).putString(KEY_TIME, time).apply();
         updateSortLabel();
         loadPage(true);
         listView.setSelection(0);
@@ -1719,7 +1733,9 @@ public final class RAllActivity extends Activity {
         p.permalink = post.optString("permalink", "");
         p.url = post.optString("url", "");
         p.selftext = post.optString("selftext", "");
-        p.flair = post.isNull("link_flair_text") ? "" : post.optString("link_flair_text", "");
+        p.flairParts = RAllFlair.parts(post.optJSONArray("link_flair_richtext"),
+            post.isNull("link_flair_text") ? "" : post.optString("link_flair_text", ""));
+        p.flair = RAllFlair.plainText(p.flairParts);
         p.createdUtc = (long) post.optDouble("created_utc", 0);
         p.score = post.optInt("score", 0);
         p.numComments = post.optInt("num_comments", 0);
@@ -1968,6 +1984,49 @@ public final class RAllActivity extends Activity {
         } finally {
             if (conn != null) conn.disconnect();
         }
+    }
+
+    /** Shows flair text with its emojis drawn inline at text height; emojis still loading leave a gap. */
+    private void bindFlair(TextView view, PostItem item) {
+        List<RAllFlair.Part> parts = item.flairParts;
+        if (parts == null || parts.isEmpty()) {
+            view.setTag(null);
+            view.setVisibility(View.GONE);
+            return;
+        }
+        view.setTag(item.id);
+        view.setVisibility(View.VISIBLE);
+        int size = Math.round(view.getTextSize() * 1.2f);
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+        for (RAllFlair.Part part : parts) {
+            if (!part.isEmoji()) {
+                sb.append(part.text);
+                continue;
+            }
+            Bitmap bmp = imageCache.get(part.emojiUrl);
+            if (bmp == null) {
+                final String url = part.emojiUrl;
+                imageExecutor.execute(() -> {
+                    Bitmap loaded = downloadBitmap(url, size);
+                    if (loaded == null) return;
+                    imageCache.put(url, loaded);
+                    mainHandler.post(() -> {
+                        if (item.id.equals(view.getTag())) bindFlair(view, item);
+                    });
+                });
+                sb.append(" ");
+                continue;
+            }
+            android.graphics.drawable.BitmapDrawable d =
+                new android.graphics.drawable.BitmapDrawable(getResources(), bmp);
+            int w = bmp.getHeight() > 0 ? Math.round(size * (bmp.getWidth() / (float) bmp.getHeight())) : size;
+            d.setBounds(0, 0, w, size);
+            int start = sb.length();
+            sb.append(part.text.isEmpty() ? "?" : part.text);
+            sb.setSpan(new android.text.style.ImageSpan(d, android.text.style.DynamicDrawableSpan.ALIGN_BASELINE),
+                start, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        view.setText(sb);
     }
 
     // endregion
@@ -2236,8 +2295,7 @@ public final class RAllActivity extends Activity {
         h.title.setMaxLines(detail ? Integer.MAX_VALUE : 4);
         boolean dim = !detail && RAllFeedHelper.isDimReadEnabled() && RAllFeedHelper.readPosts().contains(item.id);
         h.title.setTextColor(dim ? RAllUi.TEXT_2 : RAllUi.TEXT);
-        h.flair.setVisibility(TextUtils.isEmpty(item.flair) ? View.GONE : View.VISIBLE);
-        h.flair.setText(item.flair);
+        bindFlair(h.flair, item);
 
         boolean obscured = (item.over18 || item.spoiler) && !revealed.contains(item.id);
         boolean hasPreview = item.previewUrl != null && item.previewW > 0 && item.previewH > 0;
@@ -2357,6 +2415,7 @@ public final class RAllActivity extends Activity {
         String sort;
         String time;
         String after;
+        boolean fromGoTo;
         List<PostItem> posts;
         int first;
         int top;
@@ -2368,6 +2427,7 @@ public final class RAllActivity extends Activity {
         sn.sort = sort;
         sn.time = time;
         sn.after = afterToken;
+        sn.fromGoTo = currentFromGoTo;
         sn.posts = new ArrayList<>(posts);
         sn.first = listView.getFirstVisiblePosition();
         View top = listView.getChildAt(0);
@@ -2381,6 +2441,7 @@ public final class RAllActivity extends Activity {
         loadFailed = false;
         progressBar.setVisibility(View.INVISIBLE);
         currentPath = sn.path;
+        currentFromGoTo = sn.fromGoTo;
         sort = sn.sort;
         time = sn.time;
         posts.clear();
@@ -2397,10 +2458,23 @@ public final class RAllActivity extends Activity {
         if (posts.isEmpty()) loadPage(true);
     }
 
+    private static boolean isRootPath(String path) {
+        return path == null || "/r/all".equalsIgnoreCase(path);
+    }
+
     /** Opens a subreddit (or other listing) inside r/all; Back returns to the previous feed and position. */
     private void navigateTo(String path) {
+        navigateTo(path, false);
+    }
+
+    /**
+     * @param fromGoTo the place comes from the Go to box. It then replaces a place that also came from Go to, so
+     *                 Back returns to where the first Go to started instead of stepping through every jump.
+     */
+    private void navigateTo(String path, boolean fromGoTo) {
         if (path.equalsIgnoreCase(currentPath)) return;
-        navStack.push(snapshot());
+        if (!(fromGoTo && currentFromGoTo)) navStack.push(snapshot());
+        currentFromGoTo = fromGoTo;
         hideForwardPill();
         currentPath = path;
         posts.clear();
@@ -2600,7 +2674,7 @@ public final class RAllActivity extends Activity {
         // Incognito leaves no history, so places opened in it don't join the recent list.
         pendingRecentPath = isIncognitoOn() ? null : path;
         while (!overlays.isEmpty()) popOverlay(true);
-        navigateTo(path);
+        navigateTo(path, true);
     }
 
     /** Adds a subreddit to Reddit's "Recently visited" list. Runs on the loader thread; failures are only logged. */
