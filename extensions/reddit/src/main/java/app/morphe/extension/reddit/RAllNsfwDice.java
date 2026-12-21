@@ -40,6 +40,8 @@ final class RAllNsfwDice {
     private static final String SUBREDDIT_PAGER = "com.reddit.screens.pager.v2.SubredditPagerV2Screen";
     private static final String SUBREDDIT_FEED = "com.reddit.screens.listing.compose.SubredditFeedScreen";
     private static final int SIZE_DP = 32;
+    /** After a dice tap presses Back, the pick should have closed within this time. */
+    private static final long BACK_CHECK_MS = 500L;
     /**
      * Distance from the window's right edge to the dice's right edge. Reddit's toolbar is drawn by Compose, so its
      * icons can't be measured. Its right-side icons start 152dp from the edge and move 20dp left when the toolbar
@@ -51,6 +53,8 @@ final class RAllNsfwDice {
     /** While true, Reddit's main screen may show the dice. Set when r/all opens a Random NSFW pick in Reddit. */
     private static volatile boolean active;
     private static volatile long rerollRequestedAtMs;
+    /** True from a dice tap until the pick closes; the dice stays hidden meanwhile. */
+    private static volatile boolean rerolling;
     /** The first subreddit screen that attached after the pick was opened: the pick itself. */
     private static WeakReference<Object> pickScreen = new WeakReference<>(null);
     /** Whether the pick's screen is attached. Reddit detaches it when anything opens over it. */
@@ -60,6 +64,7 @@ final class RAllNsfwDice {
 
     /** Called by r/all right before it opens a Random NSFW pick in Reddit. */
     static void onPickOpenedInReddit() {
+        rerolling = false;
         active = true;
         pickScreen = new WeakReference<>(null);
         pickAttached = false;
@@ -67,6 +72,7 @@ final class RAllNsfwDice {
 
     /** r/all is showing again, or Reddit went back to Home: the pick is closed, so the dice goes away. */
     static void onPickClosed(Activity mainActivity) {
+        rerolling = false;
         active = false;
         pickScreen = new WeakReference<>(null);
         pickAttached = false;
@@ -116,6 +122,10 @@ final class RAllNsfwDice {
      * attach alongside it and don't count.
      */
     static boolean pickOnTop() {
+        return !rerolling && pickOnTopIgnoringReroll();
+    }
+
+    private static boolean pickOnTopIgnoringReroll() {
         return active && pickAttached && pickScreen.get() != null;
     }
 
@@ -201,14 +211,35 @@ final class RAllNsfwDice {
             activity.getResources().getDisplayMetrics()));
     }
 
-    /** Back out of the current pick; r/all comes back and opens the next one (see {@link #consumeReroll}). */
+    /**
+     * Back out of the current pick; r/all comes back and opens the next one (see {@link #consumeReroll}).
+     * If Reddit had a menu or sheet open, Back only closes that, so the dice presses Back once more. If the pick is
+     * still showing after that, the dice gives up and shows again.
+     */
     private static void reroll(Activity activity) {
+        if (rerolling) return;
+        rerolling = true;
         rerollRequestedAtMs = System.currentTimeMillis();
-        active = false;
         refresh(activity);
+        pressBack(activity, 1);
+    }
+
+    private static void pressBack(Activity activity, int retriesLeft) {
         try {
             activity.onBackPressed();
+            activity.getWindow().getDecorView().postDelayed(() -> {
+                if (!rerolling || !pickOnTopIgnoringReroll() || activity.isFinishing()) return;
+                if (retriesLeft > 0) {
+                    pressBack(activity, retriesLeft - 1);
+                } else {
+                    rerolling = false;
+                    rerollRequestedAtMs = 0L;
+                    refresh(activity);
+                }
+            }, BACK_CHECK_MS);
         } catch (Throwable t) {
+            rerolling = false;
+            rerollRequestedAtMs = 0L;
             CrashLogHelper.logException("RAllNsfwDice", t);
         }
     }
