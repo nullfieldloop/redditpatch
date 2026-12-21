@@ -1555,6 +1555,8 @@ public final class RAllActivity extends Activity {
                     statusView.setVisibility(posts.isEmpty() ? View.VISIBLE : View.GONE);
                     if (posts.isEmpty()) statusView.setText(fetched == 0 && path.startsWith("/r/")
                         ? RAllFormat.pathTitle(path) + " has no posts, or doesn't exist."
+                        : fetched == 0 && path.startsWith("/user/")
+                        ? RAllFormat.pathTitle(path) + " has no posts here, or hides them from their profile."
                         : "No posts returned.");
                     footerView.setText(afterToken != null ? "Loading…" : "You've reached the end");
                     emptyPagesInARow = wholePageFiltered ? (reset ? 0 : emptyPagesInARow) + 1 : 0;
