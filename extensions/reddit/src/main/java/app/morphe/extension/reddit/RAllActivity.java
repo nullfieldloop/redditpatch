@@ -2027,6 +2027,8 @@ public final class RAllActivity extends Activity {
                 start, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         view.setText(sb);
+        // Screen readers get the words, not the emoji codes under the images.
+        view.setContentDescription(item.flair.isEmpty() ? null : "Flair: " + item.flair);
     }
 
     // endregion
