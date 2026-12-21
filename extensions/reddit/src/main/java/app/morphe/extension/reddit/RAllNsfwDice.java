@@ -15,6 +15,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -28,9 +29,12 @@ import java.util.Iterator;
  * when it isn't signed in). A tap goes back from the pick, which returns to r/all, and r/all then opens another
  * Random NSFW pick in Reddit. So picks replace each other and Back still lands on r/all.
  *
- * <p>Every Reddit screen reports its attach and detach (hooked in BaseScreen), so the dice knows which screen is on
- * top. It shows only while the pick's subreddit screen is on top, so posts and other subreddits opened from the
- * pick don't get it.
+ * <p>Every Reddit screen reports its attach and detach (hooked in BaseScreen). The dice shows while the pick's
+ * subreddit screen is attached and every screen attached after it lives inside the pick's view (its feed and
+ * header). A post, a warning or another subreddit opened from the pick hides it.
+ *
+ * <p>Views are only changed in posted runnables: a screen can detach while the decor view is drawing, and adding or
+ * removing a child then crashes in ViewGroup.dispatchDraw.
  */
 final class RAllNsfwDice {
     private static final String TAG = "redditpatch_rall_nsfw_dice";
@@ -39,16 +43,31 @@ final class RAllNsfwDice {
     /** Reddit's subreddit screen and the feed screen it hosts. */
     private static final String SUBREDDIT_PAGER = "com.reddit.screens.pager.v2.SubredditPagerV2Screen";
     private static final String SUBREDDIT_FEED = "com.reddit.screens.listing.compose.SubredditFeedScreen";
-    /** Used when no toolbar icon is found: Reddit's subreddit toolbar has about 152dp of icons on the right. */
-    private static final int FALLBACK_END_MARGIN_DP = 156;
+    private static final int SIZE_DP = 32;
+    /**
+     * Distance from the window's right edge to the dice's right edge. Reddit's toolbar is drawn by Compose, so its
+     * icons can't be measured. Its right-side icons start 152dp from the edge and move 20dp left when the toolbar
+     * collapses on scroll; 180dp clears both, and leaves room for a 21-character subreddit name on the left.
+     */
+    private static final int END_MARGIN_DP = 180;
 
     /** While true, Reddit's main screen may show the dice. Set when r/all opens a Random NSFW pick in Reddit. */
     private static volatile boolean active;
     private static volatile long rerollRequestedAtMs;
     /** The first subreddit screen that attached after the pick was opened: the pick itself. */
     private static WeakReference<Object> pickScreen = new WeakReference<>(null);
-    /** Attached Reddit screens, oldest first. The last one is on top. */
-    private static final ArrayList<WeakReference<Object>> attached = new ArrayList<>();
+    /** Attached Reddit screens with their views, oldest first. Main thread only. */
+    private static final ArrayList<Entry> attached = new ArrayList<>();
+
+    private static final class Entry {
+        final WeakReference<Object> screen;
+        final WeakReference<View> view;
+
+        Entry(Object screen, View view) {
+            this.screen = new WeakReference<>(screen);
+            this.view = new WeakReference<>(view);
+        }
+    }
 
     private RAllNsfwDice() {}
 
@@ -62,7 +81,7 @@ final class RAllNsfwDice {
     static void onPickClosed(Activity mainActivity) {
         active = false;
         pickScreen = new WeakReference<>(null);
-        if (mainActivity != null) remove(mainActivity);
+        if (mainActivity != null) refresh(mainActivity);
     }
 
     /** True once, when r/all resumes right after a dice tap: it should open another Random NSFW pick. */
@@ -76,7 +95,7 @@ final class RAllNsfwDice {
     static void onScreenAttached(Object screen, View view) {
         if (screen == null) return;
         forget(screen);
-        attached.add(new WeakReference<>(screen));
+        attached.add(new Entry(screen, view));
         if (active && pickScreen.get() == null && isSubredditScreen(screen)) {
             pickScreen = new WeakReference<>(screen);
         }
@@ -96,9 +115,9 @@ final class RAllNsfwDice {
     }
 
     private static void forget(Object screen) {
-        Iterator<WeakReference<Object>> it = attached.iterator();
+        Iterator<Entry> it = attached.iterator();
         while (it.hasNext()) {
-            Object s = it.next().get();
+            Object s = it.next().screen.get();
             if (s == null || s == screen) it.remove();
         }
     }
@@ -108,16 +127,33 @@ final class RAllNsfwDice {
         return SUBREDDIT_PAGER.equals(name) || SUBREDDIT_FEED.equals(name);
     }
 
-    /** True when the pick, or a feed screen it hosts, is the top screen. */
+    /** True when the pick is attached and every screen attached after it is shown inside the pick's view. */
     static boolean pickOnTop() {
         Object pick = pickScreen.get();
         if (!active || pick == null) return false;
-        int n = attached.size();
-        Object top = n > 0 ? attached.get(n - 1).get() : null;
-        if (top == null) return false;
-        if (top == pick) return true;
-        Object below = n > 1 ? attached.get(n - 2).get() : null;
-        return below == pick && isSubredditScreen(top);
+        View pickView = null;
+        boolean afterPick = false;
+        for (Entry e : attached) {
+            Object s = e.screen.get();
+            if (s == null) continue;
+            if (s == pick) {
+                pickView = e.view.get();
+                afterPick = true;
+                continue;
+            }
+            if (afterPick && !isInside(e.view.get(), pickView)) return false;
+        }
+        return afterPick;
+    }
+
+    private static boolean isInside(View view, View ancestor) {
+        if (view == null || ancestor == null) return false;
+        ViewParent p = view.getParent();
+        while (p != null) {
+            if (p == ancestor) return true;
+            p = p.getParent();
+        }
+        return false;
     }
 
     private static Activity activityOf(View view) {
@@ -130,42 +166,44 @@ final class RAllNsfwDice {
         return null;
     }
 
+    /** Shows or hides the dice on the next frame, never during a draw or layout pass. */
     private static void refresh(Activity activity) {
         if (activity == null) return;
         try {
-            ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
-            if (!pickOnTop()) {
-                remove(activity);
-                return;
-            }
-            View dice = decor.findViewWithTag(TAG);
-            if (dice == null) {
-                dice = build(activity);
-                decor.addView(dice);
-            }
-            // Place it after the new screen has laid out its toolbar.
-            View placed = dice;
-            decor.post(() -> place(activity, placed));
+            View decor = activity.getWindow().getDecorView();
+            decor.post(() -> apply(activity));
         } catch (Throwable t) {
             CrashLogHelper.logException("RAllNsfwDice", t);
         }
     }
 
-    private static void remove(Activity activity) {
+    private static void apply(Activity activity) {
         try {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
             ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
             View dice = decor.findViewWithTag(TAG);
-            if (dice != null) decor.removeView(dice);
-        } catch (Throwable ignored) {
+            boolean show = pickOnTop();
+            if (!show) {
+                if (dice != null) dice.setVisibility(View.GONE);
+                return;
+            }
+            if (dice == null) {
+                dice = build(activity);
+                decor.addView(dice);
+            }
+            dice.setVisibility(View.VISIBLE);
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllNsfwDice", t);
         }
     }
 
     private static View build(Activity activity) {
         float density = activity.getResources().getDisplayMetrics().density;
-        int size = Math.round(36 * density);
+        int size = Math.round(SIZE_DP * density);
+        int toolbar = Math.round(56 * density);
         ImageView dice = RAllUi.icon(activity, RAllUi.Icon.DICE, Color.WHITE);
         dice.setTag(TAG);
-        int pad = Math.round(7 * density);
+        int pad = Math.round(6 * density);
         dice.setPadding(pad, pad, pad, pad);
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
@@ -175,65 +213,19 @@ final class RAllNsfwDice {
         dice.setContentDescription("Another random NSFW subreddit");
         dice.setOnClickListener(v -> reroll(activity));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(size, size, Gravity.TOP | Gravity.END);
-        lp.topMargin = statusBarHeight(activity) + (Math.round(56 * density) - size) / 2;
-        lp.setMarginEnd(Math.round(FALLBACK_END_MARGIN_DP * density));
+        lp.topMargin = statusBarHeight(activity) + (toolbar - size) / 2;
+        lp.setMarginEnd(Math.round(END_MARGIN_DP * density));
         dice.setLayoutParams(lp);
         dice.setOnApplyWindowInsetsListener((v, insets) -> {
-            place(activity, v);
+            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) v.getLayoutParams();
+            int top = insets.getInsets(WindowInsets.Type.statusBars()).top + (toolbar - size) / 2;
+            if (p.topMargin != top) {
+                p.topMargin = top;
+                v.post(() -> v.setLayoutParams(p));
+            }
             return insets;
         });
         return dice;
-    }
-
-    /**
-     * Puts the dice in the toolbar row, just left of Reddit's leftmost icon on the right side (search), so it
-     * stays clear of the subreddit name that moves into the toolbar when the feed scrolls.
-     */
-    private static void place(Activity activity, View dice) {
-        try {
-            if (dice.getParent() == null) return;
-            ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
-            float density = activity.getResources().getDisplayMetrics().density;
-            int size = Math.round(36 * density);
-            int statusBar = statusBarHeight(activity);
-            int toolbar = Math.round(56 * density);
-            int width = decor.getWidth();
-            int iconsLeft = leftmostToolbarIcon(decor, dice, statusBar, statusBar + toolbar, width / 2, density);
-            int endMargin = iconsLeft > 0
-                ? width - iconsLeft + Math.round(4 * density)
-                : Math.round(FALLBACK_END_MARGIN_DP * density);
-            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) dice.getLayoutParams();
-            int top = statusBar + (toolbar - size) / 2;
-            if (lp.topMargin != top || lp.getMarginEnd() != endMargin) {
-                lp.topMargin = top;
-                lp.setMarginEnd(endMargin);
-                dice.setLayoutParams(lp);
-            }
-        } catch (Throwable t) {
-            CrashLogHelper.logException("RAllNsfwDice", t);
-        }
-    }
-
-    /** Left edge, in window pixels, of the leftmost clickable icon in the right half of the toolbar row, or -1. */
-    private static int leftmostToolbarIcon(View v, View dice, int rowTop, int rowBottom, int minLeft, float density) {
-        if (v == dice || !v.isShown()) return -1;
-        int best = -1;
-        if (v instanceof ViewGroup) {
-            ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) {
-                int l = leftmostToolbarIcon(g.getChildAt(i), dice, rowTop, rowBottom, minLeft, density);
-                if (l >= 0 && (best < 0 || l < best)) best = l;
-            }
-        }
-        if (v.isClickable() && v.getWidth() >= 24 * density && v.getWidth() <= 72 * density) {
-            int[] at = new int[2];
-            v.getLocationInWindow(at);
-            int centerY = at[1] + v.getHeight() / 2;
-            if (at[0] >= minLeft && centerY > rowTop && centerY < rowBottom && (best < 0 || at[0] < best)) {
-                best = at[0];
-            }
-        }
-        return best;
     }
 
     private static int statusBarHeight(Activity activity) {
@@ -249,7 +241,8 @@ final class RAllNsfwDice {
     /** Back out of the current pick; r/all comes back and opens the next one (see {@link #consumeReroll}). */
     private static void reroll(Activity activity) {
         rerollRequestedAtMs = System.currentTimeMillis();
-        remove(activity);
+        active = false;
+        refresh(activity);
         try {
             activity.onBackPressed();
         } catch (Throwable t) {
