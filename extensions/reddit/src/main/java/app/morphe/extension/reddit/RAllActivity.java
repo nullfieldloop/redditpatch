@@ -2468,33 +2468,72 @@ public final class RAllActivity extends Activity {
 
         List<String> recent = RAllFeedHelper.getRecentPaths();
         if (!recent.isEmpty()) {
+            final List<View> recentViews = new ArrayList<>();
+            LinearLayout header = new LinearLayout(this);
+            header.setOrientation(LinearLayout.HORIZONTAL);
+            header.setGravity(Gravity.CENTER_VERTICAL);
             TextView label = new TextView(this);
             label.setText("Recent");
             label.setTextColor(RAllUi.TEXT_2);
             label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            labelLp.topMargin = dp(14);
-            box.addView(label, labelLp);
+            header.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView clearAll = new TextView(this);
+            clearAll.setText("Clear all");
+            clearAll.setTextColor(RAllUi.TEXT_2);
+            clearAll.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            clearAll.setTypeface(Typeface.DEFAULT_BOLD);
+            clearAll.setPadding(dp(12), dp(6), 0, dp(6));
+            clearAll.setContentDescription("Clear all recent places");
+            header.addView(clearAll);
+            LinearLayout.LayoutParams headerLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            headerLp.topMargin = dp(10);
+            box.addView(header, headerLp);
+            recentViews.add(header);
+            final int[] shown = {recent.size()};
             for (String path : recent) {
-                TextView row = new TextView(this);
-                row.setText(RAllFormat.pathTitle(path));
-                row.setTextColor(RAllUi.TEXT);
-                row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-                row.setPadding(0, dp(10), 0, dp(10));
-                row.setOnClickListener(v -> {
-                    dialog[0].dismiss();
-                    goTo(path);
-                });
-                row.setOnLongClickListener(v -> {
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                TextView name = new TextView(this);
+                name.setText(RAllFormat.pathTitle(path));
+                name.setTextColor(RAllUi.TEXT);
+                name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                name.setSingleLine(true);
+                name.setEllipsize(TextUtils.TruncateAt.END);
+                name.setPadding(0, dp(10), 0, dp(10));
+                row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                TextView remove = new TextView(this);
+                remove.setText("\u00D7");
+                remove.setTextColor(RAllUi.TEXT_2);
+                remove.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+                remove.setGravity(Gravity.CENTER);
+                remove.setPadding(dp(14), dp(4), dp(4), dp(4));
+                remove.setContentDescription("Remove " + RAllFormat.pathTitle(path) + " from recent");
+                row.addView(remove);
+                Runnable removeRow = () -> {
                     List<String> left = new ArrayList<>(RAllFeedHelper.getRecentPaths());
                     left.removeIf(p -> p.equalsIgnoreCase(path));
                     RAllFeedHelper.setRecentPaths(left);
                     row.setVisibility(View.GONE);
+                    if (--shown[0] <= 0) header.setVisibility(View.GONE);
+                };
+                remove.setOnClickListener(v -> removeRow.run());
+                name.setOnClickListener(v -> {
+                    dialog[0].dismiss();
+                    goTo(path);
+                });
+                name.setOnLongClickListener(v -> {
+                    removeRow.run();
                     return true;
                 });
                 box.addView(row);
+                recentViews.add(row);
             }
+            clearAll.setOnClickListener(v -> {
+                RAllFeedHelper.setRecentPaths(new ArrayList<>());
+                for (View view : recentViews) view.setVisibility(View.GONE);
+            });
         }
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
         scroll.addView(box);
@@ -2551,9 +2590,18 @@ public final class RAllActivity extends Activity {
             openRandom(RAllGoTo.RANDOM_NSFW.equals(path));
             return;
         }
-        pendingRecentPath = path;
+        // Incognito leaves no history, so places opened in it don't join the recent list.
+        pendingRecentPath = isIncognitoOn() ? null : path;
         while (!overlays.isEmpty()) popOverlay(true);
         navigateTo(path);
+    }
+
+    private static boolean isIncognitoOn() {
+        try {
+            return IncognitoQuickToggleHelper.isIncognitoActive();
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /** A place opened from the Go to box; it joins the recent list once its first page has posts. */
@@ -2562,7 +2610,7 @@ public final class RAllActivity extends Activity {
     private void rememberIfPendingRecent(String path, boolean hasPosts) {
         if (pendingRecentPath == null || !pendingRecentPath.equalsIgnoreCase(path)) return;
         pendingRecentPath = null;
-        if (hasPosts) RAllFeedHelper.setRecentPaths(RAllGoTo.withRecent(RAllFeedHelper.getRecentPaths(), path));
+        if (hasPosts && !isIncognitoOn()) RAllFeedHelper.setRecentPaths(RAllGoTo.withRecent(RAllFeedHelper.getRecentPaths(), path));
     }
 
     /** Bumped on each Random request so only the newest one navigates. */
