@@ -106,7 +106,10 @@ final class RAllRecentVisits {
         if (!file.isFile()) return false;
         SQLiteDatabase db = null;
         try {
-            db = SQLiteDatabase.openDatabase(file.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
+            // Reddit keeps this database in WAL mode. Opening it the same way stops Android from trying to
+            // switch the journal mode, which fails with "database is locked" while Reddit has it open.
+            db = SQLiteDatabase.openDatabase(file.getPath(), null,
+                SQLiteDatabase.OPEN_READWRITE | SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING);
             Set<String> columns = columns(db);
             if (columns.isEmpty()) return false;
             ContentValues values = new ContentValues();
