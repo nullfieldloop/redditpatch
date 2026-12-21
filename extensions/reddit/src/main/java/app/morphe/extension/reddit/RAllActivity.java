@@ -1499,6 +1499,10 @@ public final class RAllActivity extends Activity {
         // Profiles need the "history" scope. Sign-ins made before r/all asked for it load profiles anonymously.
         final String listingAcct = path != null && path.startsWith("/user/") && !ANON.equals(feedAcct)
             && !hasScope(feedAcct, "history") ? ANON : feedAcct;
+        // Reddit's own database for the sidebar's "Recently visited" list; null when nothing should be recorded.
+        final String visitName = reset ? RAllRecentVisits.subredditName(path) : null;
+        final String visitDb = visitName != null && RAllFeedHelper.isShareRecentEnabled()
+            ? RAllRecentVisits.databaseName(account, ANON, isIncognitoOn()) : null;
         final String s = sort;
         final String t = time;
         final String after = reset ? null : afterToken;
@@ -1519,6 +1523,7 @@ public final class RAllActivity extends Activity {
                     }
                 }
                 final boolean wholePageFiltered = fetched > 0 && result.items.isEmpty();
+                if (visitDb != null && fetched > 0) recordVisit(visitName, visitDb, token);
                 mainHandler.post(() -> {
                     if (generation != loadGeneration) return;
                     loading = false;
@@ -2594,6 +2599,18 @@ public final class RAllActivity extends Activity {
         pendingRecentPath = isIncognitoOn() ? null : path;
         while (!overlays.isEmpty()) popOverlay(true);
         navigateTo(path);
+    }
+
+    /** Adds a subreddit to Reddit's "Recently visited" list. Runs on the loader thread; failures are only logged. */
+    private void recordVisit(String name, String databaseName, String token) {
+        try {
+            JSONObject about = new JSONObject(fetchAuthorizedJson(
+                "https://oauth.reddit.com/r/" + name + "/about?raw_json=1", token, userAgent()));
+            RAllRecentVisits.record(getApplicationContext(), databaseName,
+                RAllRecentVisits.row(about.optJSONObject("data"), System.currentTimeMillis()));
+        } catch (Throwable t) {
+            CrashLogHelper.logException("RAllActivity", t);
+        }
     }
 
     private static boolean isIncognitoOn() {

@@ -58,7 +58,10 @@ in **Morphe Manager v2.11.0+** and the **`morphe-desktop` CLI** (v2.7.0+), and a
 - Optional: keep the Popular tab and add r/all as its own tab (experimental).
 - An r/all row at the top of Reddit's left sidebar (**Add/restore r/all in sidebar**).
 - **Go to**: long-press the r/all title, or pick **Go to subreddit…** in the ⋮ menu, to open a subreddit, several
-  joined by `+` (`pics+aww`), a user (`u/name`) or a reddit.com link inside r/all. It remembers the last 10 places.
+  joined by `+` (`pics+aww`), a user (`u/name`) or a reddit.com link inside r/all. It remembers the last 10 places,
+  except in Incognito. Each recent place has a × button, and **Clear all** empties the list.
+- Subreddits you open in r/all join **Recently visited** in Reddit's sidebar, as they would in Reddit itself
+  (**Add r/all visits to Recently visited**, on by default). Incognito records nothing.
 - **Random**: Reddit removed r/random in 2024, so r/all picks a random public subreddit itself, from the Go to
   box, an **r/random** row under r/all in the sidebar (**r/random in the sidebar**), or r/random links. The
   source is **Random subreddit source**: RedditRand (a third-party list of all subreddits; the request carries

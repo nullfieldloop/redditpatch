@@ -227,6 +227,9 @@ public final class MorpheSettingsBridge {
             "An r/random row under r/all in Reddit's sidebar that opens a random subreddit, and an r/randnsfw "
                 + "row when Allow Random NSFW is on. Reopen the sidebar to apply",
             RAllFeedHelper.isSidebarRandomEnabled(), RAllFeedHelper::setSidebarRandomEnabled);
+        sw(ctx, rall, "rall_share_recent_visits", "Add r/all visits to Recently visited",
+            "Subreddits you open in r/all join the Recently visited list in Reddit's sidebar. Never in Incognito",
+            RAllFeedHelper.isShareRecentEnabled(), RAllFeedHelper::setShareRecentEnabled);
         ListPreference randomSource = new ListPreference(ctx);
         randomSource.setKey("redditpatch_rall_random_source");
         randomSource.setPersistent(false);
@@ -463,6 +466,7 @@ public final class MorpheSettingsBridge {
         setChecked(page, "rall_separate_tab", RAllFeedHelper.isSeparateTabEnabled());
         setChecked(page, "rall_sidebar_row", RAllFeedHelper.isSidebarRowEnabled());
         setChecked(page, "rall_sidebar_random", RAllFeedHelper.isSidebarRandomEnabled());
+        setChecked(page, "rall_share_recent_visits", RAllFeedHelper.isShareRecentEnabled());
         setChecked(page, "rall_random_nsfw", RAllFeedHelper.isRandomNsfwEnabled());
         setChecked(page, "rall_open_inside", RAllFeedHelper.isOpenPostsInsideEnabled());
         setChecked(page, "rall_return", RAllFeedHelper.isReturnToRAllEnabled());

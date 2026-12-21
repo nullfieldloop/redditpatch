@@ -168,6 +168,8 @@ public class MorpheSettingsActivity extends Activity {
             RAllFeedHelper::setSidebarRowEnabled);
         addSwitch(root, pad, "r/random in the sidebar", RAllFeedHelper.isSidebarRandomEnabled(),
             RAllFeedHelper::setSidebarRandomEnabled);
+        addSwitch(root, pad, "Add r/all visits to Recently visited", RAllFeedHelper.isShareRecentEnabled(),
+            RAllFeedHelper::setShareRecentEnabled);
         Button randomSourceBtn = new Button(this);
         randomSourceBtn.setAllCaps(false);
         randomSourceBtn.setText("Random subreddit source: "

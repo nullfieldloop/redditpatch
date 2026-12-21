@@ -77,6 +77,7 @@ public final class RAllFeedHelper {
     static final String KEY_RANDOM_SOURCE = "rall_random_source";
     static final String KEY_RANDOM_NSFW = "rall_random_nsfw";
     static final String KEY_SIDEBAR_RANDOM = "rall_sidebar_random";
+    static final String KEY_SHARE_RECENT = "rall_share_recent_visits";
     static final String KEY_RECENT_PATHS = "rall_recent_paths";
     static final String KEY_DIM_READ = "rall_dim_read_posts";
     static final String KEY_HIDE_READ = "rall_hide_read_posts";
@@ -364,6 +365,10 @@ public final class RAllFeedHelper {
     /** An r/random row under the r/all row in Reddit's sidebar, and r/randnsfw when Random NSFW is allowed. */
     public static boolean isSidebarRandomEnabled() { return flag(KEY_SIDEBAR_RANDOM, true); }
     public static void setSidebarRandomEnabled(boolean v) { setFlag(KEY_SIDEBAR_RANDOM, v); }
+
+    /** Add subreddits opened in r/all to Reddit's "Recently visited" list in the sidebar (never in Incognito). */
+    public static boolean isShareRecentEnabled() { return flag(KEY_SHARE_RECENT, true); }
+    public static void setShareRecentEnabled(boolean v) { setFlag(KEY_SHARE_RECENT, v); }
 
     /** The places last opened from r/all's "Go to" box, newest first. */
     public static List<String> getRecentPaths() {
