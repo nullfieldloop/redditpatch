@@ -73,7 +73,8 @@ in **Morphe Manager v2.11.0+** and the **`morphe-desktop` CLI** (v2.7.0+), and a
   inside r/all. Signed out, or when Reddit sends r/all nothing for the pick, they open in Reddit itself, and Back
   returns to r/all. Subreddits in your r/all filter are never picked. On a random pick, the dice button in the
   toolbar (or **Another random subreddit** in the ⋮ menu) swaps it for a new pick of the same kind, Random or
-  Random NSFW. Back still returns to where you started.
+  Random NSFW. A Random NSFW pick open in Reddit itself gets the dice on Reddit's top toolbar. Back still
+  returns to where you started.
 
 ### Settings
 

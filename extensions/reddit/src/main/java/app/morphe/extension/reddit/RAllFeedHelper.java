@@ -149,6 +149,7 @@ public final class RAllFeedHelper {
                             RAllTheme.recordRedditTheme(activity);
                             maybeReopenAfterSessionSwitch();
                             updateForwardBar(activity);
+                            RAllNsfwDice.update(activity);
                         }
                     }
                 }
@@ -598,6 +599,8 @@ public final class RAllFeedHelper {
      */
     public static void onHomePagerAttached(Object homePagerScreen) {
         if (homePagerScreen != null) homePagerScreenRef = new WeakReference<>(homePagerScreen);
+        // Home is showing, so a Random NSFW pick opened in Reddit has been closed.
+        RAllNsfwDice.onPickClosed(currentActivityRef.get());
         maybeReopenAfterSessionSwitch();
         long since = pendingReturnSinceMs;
         if (since == 0L) return;

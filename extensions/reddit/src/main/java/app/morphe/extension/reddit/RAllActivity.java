@@ -533,6 +533,9 @@ public final class RAllActivity extends Activity {
         if (contentFrame != null) contentFrame.post(this::updateSystemBars);
         IncognitoQuickToggleHelper.syncPersistenceWithLiveSession();
         refreshAccountContext();
+        // Back in r/all, so no Random NSFW pick is open in Reddit. A dice tap there asks for the next pick.
+        RAllNsfwDice.onPickClosed(null);
+        if (RAllNsfwDice.consumeReroll()) openRandom(true);
     }
 
     /** Re-reads the active Reddit identity (account switch / Incognito) and reloads r/all if it changed. */
@@ -2539,6 +2542,7 @@ public final class RAllActivity extends Activity {
         if (name == null) return false;
         if (!navStack.isEmpty()) restoreSnapshot(navStack.pop());
         else setRandomKind(0);
+        RAllNsfwDice.onPickOpenedInReddit();
         openSubredditInReddit(name, true);
         return true;
     }
@@ -2860,7 +2864,8 @@ public final class RAllActivity extends Activity {
                 }
                 if (nsfw && ANON.equals(feedAccount())) {
                     // Signed out, Reddit sends r/all nothing for 18+ subreddits. Reddit itself handles their age
-                    // gate; Back comes to r/all.
+                    // gate; Back comes to r/all. The dice on Reddit's toolbar rolls the next pick.
+                    RAllNsfwDice.onPickOpenedInReddit();
                     openSubredditInReddit(picked, true);
                     return;
                 }
