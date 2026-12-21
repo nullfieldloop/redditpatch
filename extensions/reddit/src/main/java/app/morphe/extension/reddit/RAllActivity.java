@@ -2552,7 +2552,9 @@ public final class RAllActivity extends Activity {
         Runnable submit = () -> {
             String path = RAllGoTo.parse(input.getText().toString());
             if (path == null) {
-                input.setError("Not a subreddit name");
+                input.setError(RAllGoTo.looksLikeUser(input.getText().toString())
+                    ? "Not a valid username (3 to 20 letters, numbers, _ or -)"
+                    : "Not a subreddit name (2 to 21 letters, numbers or _)");
                 return;
             }
             dialog[0].dismiss();

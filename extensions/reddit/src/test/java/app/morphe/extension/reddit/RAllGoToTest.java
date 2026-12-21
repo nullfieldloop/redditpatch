@@ -95,4 +95,14 @@ public class RAllGoToTest {
         assertEquals(Arrays.asList("/r/pics"), RAllGoTo.parseRecent("/r/pics\n\n/r/random\n/r/PICS"));
         assertTrue(RAllGoTo.parseRecent(null).isEmpty());
     }
+
+    @Test
+    public void tellsUsersFromSubreddits() {
+        org.junit.Assert.assertTrue(RAllGoTo.looksLikeUser("u/spez"));
+        org.junit.Assert.assertTrue(RAllGoTo.looksLikeUser(" /user/thisuserdoesnotexist_zz9q"));
+        org.junit.Assert.assertTrue(RAllGoTo.looksLikeUser("https://www.reddit.com/user/spez/"));
+        org.junit.Assert.assertFalse(RAllGoTo.looksLikeUser("r/pics"));
+        org.junit.Assert.assertFalse(RAllGoTo.looksLikeUser("pics+aww"));
+        org.junit.Assert.assertFalse(RAllGoTo.looksLikeUser(null));
+    }
 }

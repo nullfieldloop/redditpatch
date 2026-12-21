@@ -63,6 +63,17 @@ public final class RAllGoTo {
         return "/r/" + s;
     }
 
+    /** True when the input names a user ({@code u/name}, {@code user/name} or a reddit.com/user link). */
+    public static boolean looksLikeUser(String input) {
+        if (input == null) return false;
+        String s = input.trim();
+        Matcher url = URL.matcher(s);
+        if (url.matches()) s = url.group(1) == null ? "" : url.group(1);
+        while (s.startsWith("/")) s = s.substring(1);
+        String lower = s.toLowerCase(Locale.ROOT);
+        return lower.startsWith("u/") || lower.startsWith("user/");
+    }
+
     public static boolean isRandom(String path) {
         return RANDOM.equalsIgnoreCase(path) || RANDOM_NSFW.equalsIgnoreCase(path);
     }
