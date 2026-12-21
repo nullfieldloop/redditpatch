@@ -1496,13 +1496,16 @@ public final class RAllActivity extends Activity {
 
         final String feedAcct = feedAccount();
         final String path = currentPath;
+        // Profiles need the "history" scope. Sign-ins made before r/all asked for it load profiles anonymously.
+        final String listingAcct = path != null && path.startsWith("/user/") && !ANON.equals(feedAcct)
+            && !hasScope(feedAcct, "history") ? ANON : feedAcct;
         final String s = sort;
         final String t = time;
         final String after = reset ? null : afterToken;
 
         executor.execute(() -> {
             try {
-                String token = getValidAccessToken(feedAcct);
+                String token = getValidAccessToken(listingAcct);
                 String url = RAllFormat.buildListingUrl("https://oauth.reddit.com", path, s, t, after);
                 String json = fetchAuthorizedJson(url, token, userAgent());
                 PageResult result = parseListingJson(json);
@@ -2421,9 +2424,11 @@ public final class RAllActivity extends Activity {
 
     /** A readable message when a subreddit listing failed because the subreddit is missing, private or banned. */
     private static String missingSubredditMessage(String path, Throwable e) {
-        if (!(e instanceof HttpStatusException) || path == null || !path.startsWith("/r/")) return null;
+        if (!(e instanceof HttpStatusException) || path == null) return null;
         int code = ((HttpStatusException) e).code;
         if (code != 403 && code != 404) return null;
+        if (path.startsWith("/user/")) return RAllFormat.pathTitle(path) + " doesn't exist or is suspended.";
+        if (!path.startsWith("/r/")) return null;
         return RAllFormat.pathTitle(path) + " doesn't exist, is private or is banned.";
     }
 
