@@ -248,8 +248,8 @@ public final class MorpheSettingsBridge {
             return true;
         });
         sw(ctx, rall, "rall_random_nsfw", "Allow Random NSFW",
-            "Show Random NSFW in r/all's Go to box and the sidebar, and follow r/randnsfw links. NSFW picks open "
-                + "in Reddit; Back returns to r/all",
+            "Show Random NSFW in r/all's Go to box and the sidebar, and follow r/randnsfw links. Signed in, NSFW "
+                + "picks open in r/all; signed out, they open in Reddit and Back returns to r/all",
             RAllFeedHelper.isRandomNsfwEnabled(), RAllFeedHelper::setRandomNsfwEnabled);
         sw(ctx, rall, "rall_open_inside", "Open posts inside r/all",
             "Comments, videos, images and voting without leaving r/all",

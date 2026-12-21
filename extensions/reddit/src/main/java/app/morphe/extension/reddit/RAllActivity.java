@@ -189,8 +189,11 @@ public final class RAllActivity extends Activity {
     private String currentPath = "/r/all";
     /** The current place was opened from the Go to box (see {@link #navigateTo(String, boolean)}). */
     private boolean currentFromGoTo;
-    /** The current place is a subreddit Random picked; another pick replaces it on the Back stack. */
-    private boolean currentFromRandom;
+    /**
+     * 0, or {@link #RANDOM_SAFE} / {@link #RANDOM_NSFW} when the current place is a Random pick. The dice re-rolls
+     * the same kind, and another pick replaces this one on the Back stack.
+     */
+    private int currentRandomKind;
     private ImageView nextRandomButton;
     /** Feeds you navigated away from inside r/all (subreddits), restored by Back. */
     private final Deque<Snapshot> navStack = new ArrayDeque<>();
@@ -661,7 +664,7 @@ public final class RAllActivity extends Activity {
         // Shown only on a subreddit Random picked: one tap swaps it for another random subreddit.
         nextRandomButton = RAllUi.iconButton(this, RAllUi.Icon.DICE, RAllUi.TEXT);
         nextRandomButton.setContentDescription("Another random subreddit");
-        nextRandomButton.setOnClickListener(v -> openRandom(false));
+        nextRandomButton.setOnClickListener(v -> openRandom(currentRandomKind == RANDOM_NSFW));
         nextRandomButton.setVisibility(View.GONE);
         toolbar.addView(nextRandomButton);
 
@@ -819,7 +822,9 @@ public final class RAllActivity extends Activity {
         PopupMenu menu = new PopupMenu(this, anchor);
         Menu m = menu.getMenu();
         m.add(0, 8, 0, "Go to subreddit…");
-        if (currentFromRandom) m.add(0, 9, 0, "Another random subreddit");
+        if (currentRandomKind != 0) {
+            m.add(0, 9, 0, currentRandomKind == RANDOM_NSFW ? "Another random NSFW subreddit" : "Another random subreddit");
+        }
         m.add(0, 1, 0, "Return to r/all after posts").setCheckable(true)
             .setChecked(RAllFeedHelper.isReturnToRAllEnabled());
         m.add(0, 2, 1, compactView ? "Card view" : "Compact view");
@@ -832,7 +837,7 @@ public final class RAllActivity extends Activity {
         m.add(0, 7, 6, "All redditpatch settings…");
         menu.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == 9) {
-                openRandom(false);
+                openRandom(currentRandomKind == RANDOM_NSFW);
                 return true;
             }
             switch (item.getItemId()) {
@@ -1565,6 +1570,7 @@ public final class RAllActivity extends Activity {
                     // A page with no posts at all ends the listing, even if Reddit sent an "after" token (it does
                     // for an unknown subreddit, which it answers with subreddit search results).
                     afterToken = fetched == 0 ? null : result.after;
+                    if (reset && fetched == 0 && openNsfwPickInRedditInstead(path)) return;
                     if (reset) rememberIfPendingRecent(path, fetched > 0);
                     adapter.notifyDataSetChanged();
                     statusView.setVisibility(posts.isEmpty() ? View.VISIBLE : View.GONE);
@@ -1612,6 +1618,7 @@ public final class RAllActivity extends Activity {
                         loadPage(reset);
                         return;
                     }
+                    if (reset && openNsfwPickInRedditInstead(path)) return;
                     loadFailed = true;
                     if (reset) rememberIfPendingRecent(path, false);
                     if (posts.isEmpty()) {
@@ -2435,7 +2442,7 @@ public final class RAllActivity extends Activity {
         String time;
         String after;
         boolean fromGoTo;
-        boolean fromRandom;
+        int randomKind;
         View post;
         Runnable postRefresher;
         List<PostItem> posts;
@@ -2450,7 +2457,7 @@ public final class RAllActivity extends Activity {
         sn.time = time;
         sn.after = afterToken;
         sn.fromGoTo = currentFromGoTo;
-        sn.fromRandom = currentFromRandom;
+        sn.randomKind = currentRandomKind;
         sn.post = parkedPost;
         sn.postRefresher = parkedPostRefresher;
         sn.posts = new ArrayList<>(posts);
@@ -2467,7 +2474,7 @@ public final class RAllActivity extends Activity {
         progressBar.setVisibility(View.INVISIBLE);
         currentPath = sn.path;
         currentFromGoTo = sn.fromGoTo;
-        setCurrentFromRandom(sn.fromRandom);
+        setRandomKind(sn.randomKind);
         sort = sn.sort;
         time = sn.time;
         posts.clear();
@@ -2522,9 +2529,26 @@ public final class RAllActivity extends Activity {
     private View parkedPost;
     private Runnable parkedPostRefresher;
 
-    private void setCurrentFromRandom(boolean fromRandom) {
-        currentFromRandom = fromRandom;
-        if (nextRandomButton != null) nextRandomButton.setVisibility(fromRandom ? View.VISIBLE : View.GONE);
+    /**
+     * A Random NSFW pick that r/all can't show (the account hides NSFW, or Reddit refused it) opens in Reddit instead,
+     * as it did before, and r/all goes back to where Random started.
+     */
+    private boolean openNsfwPickInRedditInstead(String path) {
+        if (currentRandomKind != RANDOM_NSFW || path == null || !path.equalsIgnoreCase(currentPath)) return false;
+        String name = RAllRecentVisits.subredditName(path);
+        if (name == null) return false;
+        if (!navStack.isEmpty()) restoreSnapshot(navStack.pop());
+        else setRandomKind(0);
+        openSubredditInReddit(name, true);
+        return true;
+    }
+
+    private void setRandomKind(int kind) {
+        currentRandomKind = kind;
+        if (nextRandomButton == null) return;
+        nextRandomButton.setVisibility(kind != 0 ? View.VISIBLE : View.GONE);
+        nextRandomButton.setContentDescription(kind == RANDOM_NSFW
+            ? "Another random NSFW subreddit" : "Another random subreddit");
     }
 
     private static boolean isRootPath(String path) {
@@ -2541,16 +2565,19 @@ public final class RAllActivity extends Activity {
      *                 Back returns to where the first Go to started instead of stepping through every jump.
      */
     private void navigateTo(String path, boolean fromGoTo) {
-        navigateTo(path, fromGoTo, false);
+        navigateTo(path, fromGoTo, 0);
     }
 
-    /** @param fromRandom the place is a Random pick. It replaces an earlier Random pick on the Back stack. */
-    private void navigateTo(String path, boolean fromGoTo, boolean fromRandom) {
+    /**
+     * @param randomKind 0, or the kind of Random pick this place is. A pick replaces an earlier pick on the Back
+     *                   stack, so Back returns to where Random started.
+     */
+    private void navigateTo(String path, boolean fromGoTo, int randomKind) {
         if (path.equalsIgnoreCase(currentPath)) return;
-        boolean replace = (fromGoTo && currentFromGoTo) || (fromRandom && currentFromRandom);
+        boolean replace = (fromGoTo && currentFromGoTo) || (randomKind != 0 && currentRandomKind != 0);
         if (!replace) navStack.push(snapshot());
         currentFromGoTo = fromGoTo;
-        setCurrentFromRandom(fromRandom);
+        setRandomKind(randomKind);
         if (!path.startsWith("/user/") && currentPath != null && currentPath.startsWith("/user/")) {
             // Leaving a profile for a subreddit: use r/all's saved sort, not the profile's New.
             sort = getPrefs().getString(KEY_SORT, "hot");
@@ -2831,13 +2858,14 @@ public final class RAllActivity extends Activity {
                         Toast.LENGTH_LONG).show();
                     return;
                 }
-                if (nsfw) {
-                    // 18+ subreddits open in Reddit itself, which handles their age gate; Back comes to r/all.
+                if (nsfw && ANON.equals(feedAccount())) {
+                    // Signed out, Reddit sends r/all nothing for 18+ subreddits. Reddit itself handles their age
+                    // gate; Back comes to r/all.
                     openSubredditInReddit(picked, true);
                     return;
                 }
                 while (!overlays.isEmpty()) popOverlay(true);
-                navigateTo("/r/" + picked, false, true);
+                navigateTo("/r/" + picked, false, nsfw ? RANDOM_NSFW : RANDOM_SAFE);
             });
         }, "rall-random").start();
     }
